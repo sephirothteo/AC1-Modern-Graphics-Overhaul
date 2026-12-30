@@ -1,8 +1,14 @@
 # Assassin's Creed 1 – Modern Graphics Overhaul
 
-**[Descargar la versión 1.0.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0)** · [Nexus Mods · Edición ReShade](https://www.nexusmods.com/assassinscreed/mods/242) · [Comparativa y mediciones](../README.md) · [Guía manual](Manual.txt)
+**[Descargar la versión 1.1.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.1.0)** · [Nexus Mods · Edición ReShade](https://www.nexusmods.com/assassinscreed/mods/242) · [Comparativa y mediciones](../README.md) · [Guía manual](Manual.txt)
 
 El mod mejora la iluminación de *Assassin's Creed Director's Cut* para PC. En los escalones y las juntas de la piedra verás sombras de contacto. Cerca de una pared, la ropa recoge parte del color de la superficie. La curva de luz recupera detalle en las sombras, mantiene los blancos y separa el fondo con una ligera neblina. Todo se calcula a partir de la imagen y la profundidad visibles. Funciona con las texturas originales.
+
+## Novedades de la versión 1.1
+
+La orientación de la superficie influye en la luz ambiental. Fíjate en la diferencia entre el suelo y la parte inferior de un arco. El efecto calcula el contraste a dos escalas según la profundidad y limita el realce de detalle en los tonos muy oscuros y muy claros. En Linux, si las líneas finas parpadean en movimiento, prueba `d3d9.samplerLodBias = 0` en `dxvk.conf` con el juego cerrado. Al desinstalar se conservará el archivo editado.
+
+**Para actualizar desde 1.0.0**, guarda tus ajustes. En la edición manual basta con sustituir `AC1ModernGraphics.fx` y recargar los efectos. Si usaste el instalador, abre [la versión anterior](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0), selecciona **6**, revisa los archivos que se hayan conservado e instala 1.1.0. Respeta las configuraciones de otros mods.
 
 ## Qué archivo descargar
 
@@ -43,12 +49,12 @@ Para desinstalar, cierra el juego y usa la opción **6** de la misma versión. R
 
 ## Rendimiento y límites
 
-En un i7-6700K y una RTX 3080 con Proton, los perfiles ReShade y Vulkan rondaron los 60 FPS durante dos tramos de 17 y 18 segundos en Masyaf, grabando a 3840 × 2160 con NVENC. No se usó generación de fotogramas. El resultado depende del equipo, la zona y las tareas en segundo plano. Los menús, las zonas con niebla y los bordes de la pantalla pueden mostrar artefactos. Prueba `AC1_STEPS=4` para reducir el coste del efecto. El valor predeterminado es 7.
+En un i7-6700K y una RTX 3080 con Proton se grabó la salida de 3840 × 2160 con NVENC. En ReShade con las texturas originales se midieron 60,00 FPS durante 58 segundos entre la biblioteca y el patio. En Vulkan con un paquete de texturas local se midieron 60,00 FPS en 100 segundos de juego, con movimiento entre la biblioteca y el jardín. La [tabla de resultados](../README.md#what-was-measured) detalla las condiciones. No se usó generación de fotogramas. El resultado depende del equipo, la zona y las tareas en segundo plano. Los menús, las zonas con niebla y los bordes de la pantalla pueden mostrar artefactos. Prueba `AC1_STEPS=4` para reducir el coste del efecto. El valor predeterminado es 8.
 
-La [opción RTX](RTX.md) es experimental. A 4K usa reconstrucción DLSS desde 1280 × 720. Con el instalador público y las texturas originales se midieron 51,5 FPS en la biblioteca y 45,9 FPS en el patio. El vídeo a 60 FPS incluye imágenes repetidas. Si buscas fluidez para jugar o grabar, empieza por Vulkan en Linux o ReShade en Windows.
+La [opción RTX](RTX.md) es experimental. A 4K usa reconstrucción DLSS desde 1280 × 720. Con el instalador 1.0.0 y las texturas originales se midieron 51,5 FPS en la biblioteca y 45,9 FPS en el patio. El vídeo a 60 FPS incluye imágenes repetidas. Si buscas fluidez para jugar o grabar, empieza por Vulkan en Linux o ReShade en Windows.
 
 ## Grabación en Linux
 
-El [grabador opcional para Linux](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/tree/v1.0.0/recording) usa libobs y NVENC en el perfil Vulkan. Requiere Wayland, el juego a 3840 × 2160 y el entorno de OBS indicado en la guía. Se distribuye por separado con licencia GPL. La ruta de salida se elige con la variable `AC1_RECORDINGS_DIR`.
+El [grabador opcional para Linux](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/tree/v1.1.0/recording) usa libobs y NVENC en el perfil Vulkan. Requiere Wayland, el juego a 3840 × 2160 y el entorno de OBS indicado en la guía. Se distribuye por separado con licencia GPL. La ruta de salida se elige con la variable `AC1_RECORDINGS_DIR`.
 
 Proyecto independiente de la comunidad. El código y los textos se han generado con OpenAI Codex. [Licencia MIT](../LICENSE) para las aportaciones originales. El juego, las capturas, los recursos de terceros y sus licencias son independientes.

@@ -6,7 +6,7 @@
 #define AC1_VIEW 0
 #endif
 #ifndef AC1_STEPS
-#define AC1_STEPS 7
+#define AC1_STEPS 8
 #endif
 texture ACColor : COLOR;
 texture ACDepth : DEPTH;
@@ -16,6 +16,10 @@ texture ACShade { Width=BUFFER_WIDTH/2; Height=BUFFER_HEIGHT/2; Format=RGBA16F; 
 sampler Shade { Texture=ACShade; MinFilter=POINT; MagFilter=POINT; AddressU=CLAMP; AddressV=CLAMP; };
 texture ACBounce { Width=BUFFER_WIDTH/2; Height=BUFFER_HEIGHT/2; Format=RGBA8; };
 sampler Bounce { Texture=ACBounce; MinFilter=POINT; MagFilter=POINT; AddressU=CLAMP; AddressV=CLAMP; };
+texture ACGuia { Width=BUFFER_WIDTH/8; Height=BUFFER_HEIGHT/8; Format=RGBA16F; };
+sampler Guia { Texture=ACGuia; MinFilter=LINEAR; MagFilter=LINEAR; AddressU=CLAMP; AddressV=CLAMP; };
+texture ACEntorno { Width=BUFFER_WIDTH/8; Height=BUFFER_HEIGHT/8; Format=RGBA16F; };
+sampler Entorno { Texture=ACEntorno; MinFilter=LINEAR; MagFilter=LINEAR; AddressU=CLAMP; AddressV=CLAMP; };
 static const float2 texel=float2(BUFFER_RCP_WIDTH, BUFFER_RCP_HEIGHT);
 static const float3 pesos=float3(0.2126,0.7152,0.0722);
 static const float2 escala=float2(float(BUFFER_WIDTH)/float(BUFFER_HEIGHT),1.0)*1.12;
@@ -56,12 +60,13 @@ void Contacto(float4 pos:SV_Position,float2 uv:TEXCOORD, out float4 oscuridad:SV
     if (p.z>860.0 || p.z<=1.5) {
         float l=dot(tex2Dlod(Scene,float4(q,0,0)).rgb,pesos);
         oscuridad=float4(0.0,log2(p.z),l,l);
-        reflejo=0;
+        reflejo=float4(0,0,0,0.5);
         return;
     }
     float3 dx=tangente(q,float2(texel.x,0),p);
     float3 dy=tangente(q,float2(0,texel.y),p);
-    float3 normal=normalize(cross(dy,dx));
+    float3 cruz=cross(dy,dx);
+    float3 normal=cruz*rsqrt(max(1.0e-20,dot(cruz,cruz)));
     float3 ojo=normalize(-p);
     float px=BUFFER_HEIGHT/(escala.y*p.z);
     float radio=clamp(17.5*px,10.0,255.0);
@@ -118,7 +123,42 @@ void Contacto(float4 pos:SV_Position,float2 uv:TEXCOORD, out float4 oscuridad:SV
     }
     float inv=smoothstep(1.5,4.0,p.z)*(1.0-smoothstep(315.0,860.0,p.z))/max(areaTotal,0.25);
     oscuridad=float4(min(0.87,ao*inv),log2(p.z),base/nBase,lCentro);
-    reflejo=float4(saturate(luz*(inv*2.0)),1.0);
+    // Normal orientada al cielo en el espacio de la cámara. Reservamos el
+    // canal libre para filtrar la luz de la bóveda sin otra textura.
+    float arriba=0.5-0.5*normal.y;
+    reflejo=float4(saturate(luz*(inv*2.0)),saturate(arriba));
+}
+// Estimar la luz que rodea a cada material en dos escalas. La primera
+// integra todas las muestras de una región de 8 × 8 píxeles. La segunda
+// descarta las superficies lejanas y los saltos de profundidad.
+float4 LuzCercana(float4 pos:SV_Position,float2 uv:TEXCOORD):SV_Target {
+    float4 guia=0;
+    [unroll] for(int j=0;j<4;j++) {
+        [unroll] for(int i=0;i<4;i++) {
+            float2 d=float2(i,j)*2.0-3.0;
+            float4 a=tex2Dlod(Shade,float4(uv+texel*d,0,0));
+            float media=a.b*0.68+a.a*0.32;
+            guia+=float4(media,a.g,media*media,a.r);
+        }
+    }
+    return guia*0.0625;
+}
+float4 LuzAmplia(float4 pos:SV_Position,float2 uv:TEXCOORD):SV_Target {
+    float4 centro=tex2Dlod(Guia,float4(uv,0,0));
+    float4 total=0;
+    float peso=0;
+    [loop] for(int j=-3;j<=3;j++) {
+        [loop] for(int i=-3;i<=3;i++) {
+            float2 d=float2(i,j);
+            float4 guia=tex2Dlod(Guia,float4(uv+texel*d*13.0,0,0));
+            float w=exp2(-0.2*dot(d,d)-4.5*abs(guia.g-centro.g));
+            total+=w*guia;
+            peso+=w;
+        }
+    }
+    float4 campo=total/max(peso,0.001);
+    float contraste=sqrt(max(0.0,campo.b-campo.r*campo.r));
+    return float4(campo.r,centro.g,contraste,campo.a);
 }
 // Acutancia local en luminancia. El límite se calcula a partir de los
 // vecinos para no dibujar líneas artificiales en transparencias y tejados.
@@ -129,7 +169,7 @@ float microdetalle(float2 uv,float y,float lejania) {
     float s=dot(tex2D(Scene,uv+float2(0,texel.y)).rgb,pesos);
     float a=min(min(x,w),min(n,s)), b=max(max(x,w),max(n,s));
     float fuerte=smoothstep(0.11,0.42,b-a);
-    float nitidez=(0.455-0.54*lejania)*(1.0-fuerte);
+    float nitidez=(0.435-0.46*lejania)*(1.0-fuerte);
     float yDif=y-0.25*(x+w+n+s);
     return clamp(yDif*nitidez,-0.022,0.022);
 }
@@ -142,17 +182,17 @@ float4 Revelado(float4 pos:SV_Position,float2 uv:TEXCOORD):SV_Target {
     return float4(saturate(logZ/12.0).xxx,1.0);
 #else
     float3 sum=float3(0.0,0.0,0.0);
-    float3 indirecta=float3(0,0,0);
+    float4 indirecta=float4(0,0,0,0);
     float2 centro=(floor(pos.xy*0.5)+0.5)*texel*2;
     if (z<870.0) {
         [unroll] for(int j=-1;j<=1;j++){
             [unroll] for(int i=-1;i<=1;i++) {
                 float2 k=float2(i,j);
                 float4 s=tex2Dlod(Shade,float4(centro+texel*2*k,0,0));
-                float2 d=k+(centro-uv)/(2.0*texel);
+                float2 d=k+(centro+texel*0.5-uv)/(2.0*texel);
                 float w=exp2(-0.67*dot(d,d)-86.0*abs(s.g-logZ)-3.0*abs(s.a-y));
                 sum+=float3(s.r,s.b,1.0)*w;
-                indirecta+=tex2Dlod(Bounce,float4(centro+texel*2*k,0,0)).rgb*w;
+                indirecta+=tex2Dlod(Bounce,float4(centro+texel*2*k,0,0))*w;
             }
         }
     }
@@ -165,26 +205,49 @@ float4 Revelado(float4 pos:SV_Position,float2 uv:TEXCOORD):SV_Target {
     float sombra=smoothstep(0.013,0.135,y)*(1.0-smoothstep(0.59,0.93,y));
     float proteccion=smoothstep(0.012,0.155,y)*(1.0-smoothstep(0.8,0.965,y));
     float lejania=smoothstep(1450.0,6400.0,z);
-    float local=clamp((y-base)*0.19,-0.031,0.031)+microdetalle(uv,y,lejania);
+    float local=clamp((y-base)*0.20,-0.034,0.034)+microdetalle(uv,y,lejania);
     // Curva de exposición, con una transición suave en sombras y altas luces.
+    float4 entorno=tex2D(Entorno,uv);
+    float confianza=exp2(-8.0*abs(entorno.g-logZ))*smoothstep(3.0,14.0,z);
+    float relieve=clamp(base-entorno.r,-0.096,0.096);
+    local+=relieve*confianza*(0.177-0.128*smoothstep(0.056,0.19,entorno.b));
     float curva=1.735*y-1.085 + 0.116*(1.0-smoothstep(0.0,0.26,y));
-    float luminancia=y+y*(1.0-y)*curva+local*proteccion;
+    // Aumentar la separación entre piedra iluminada y sombra sin cortar
+    // los negros ni las altas luces. Evitar el virado de los tonos de piel.
+    float exposicion=(0.352*smoothstep(0.21,0.59,y)-0.123)
+                     *(1.0-smoothstep(0.54,0.91,y))*smoothstep(0.035,0.18,y);
+    float luminancia=y+y*(1.0-y)*curva;
+    luminancia*=1.0+exposicion;
+    // Limitar el contraste añadido a ambos extremos para no recortar el
+    // dibujo de la tela oscura ni el de las superficies iluminadas.
+    float limiteLocal=0.46*max(0.0,min(luminancia,1.0-luminancia));
+    luminancia+=clamp(local*proteccion,-limiteLocal,limiteLocal);
     float minRGB=min(c.x,min(c.y,c.z)), maxRGB=max(c.x,max(c.y,c.z));
-    float sat=1.0+proteccion*0.238*(1.0-0.75*(maxRGB-minRGB));
+    float profundidad=smoothstep(140.0,690.0,z)*(1.0-smoothstep(1700.0,5400.0,z));
+    luminancia*=1.0+proteccion*profundidad*clamp((y-0.42)*0.65,-0.18,0.08);
+    float sat=1.0+proteccion*0.145*(1.0-smoothstep(0.16,0.65,maxRGB-minRGB));
     // Conservar el tono en los rojos y el blanco de las telas. Limitar los canales
     // de forma conjunta antes de aplicar el balance de color.
     float satMax=min(luminancia/(y-minRGB+0.001),(1.0-luminancia)/(maxRGB-y+0.001));
     float3 color=luminancia+(c-y)*min(sat,max(0.0,1.04*satMax));
     float tinte=smoothstep(0.18,0.78,y);
-    color*=lerp(float3(0.965,0.997,1.042),float3(1.028,1.005,0.969),tinte)*proteccion+1.0-proteccion;
+    color*=lerp(float3(0.957,0.972,1.056),float3(1.046,1.001,0.955),tinte)*proteccion+1.0-proteccion;
     float2 xy=uv*2.0-1.0;
     float borde=smoothstep(0.47,2.1,dot(xy,xy));
-    float3 luz=min(0.7*oclusion,indirecta*(0.50/(sum.z+0.12)));
-    float3 atenuacion=1.0-1.055*sombra*oclusion;
-    color*=sqrt(max(0.05,atenuacion+1.22*sombra*luz));
+    float3 luz=min(0.82*oclusion,indirecta.rgb*(0.61/(sum.z+0.12)));
+    float hemisferio=(2.0*indirecta.a-sum.z)/(sum.z+0.36);
+    float cercania=smoothstep(5.5,26.0,z)*(1.0-smoothstep(60.0,170.0,z));
+    float material=proteccion*(1.0-smoothstep(0.42,0.92,maxRGB-minRGB));
+    float luzSuave=(0.267*hemisferio+0.24*cercania)*(1.0-oclusion);
+    float3 ambiente=float3(0.83,0.96,1.08)*luzSuave;
+    // Reservar algo de luz ambiental en los rincones y bajo las cornisas.
+    float abrigo=min(0.14,0.36*entorno.a)*confianza*sombra;
+    color*=sqrt(max(0.60,1.0+ambiente*material-abrigo));
+    float3 atenuacion=1.0-1.22*sombra*oclusion;
+    color*=sqrt(max(0.05,atenuacion+1.37*sombra*luz));
     // Perspectiva atmosférica de baja intensidad para separar crestas y horizonte.
     float aire=lejania*smoothstep(0.09,0.39,y)*(1.0-smoothstep(0.86,0.99,y));
-    color=lerp(color,float3(0.57,0.665,0.76),0.094*aire);
+    color=lerp(color,float3(0.57,0.665,0.76),0.086*aire);
     color*=1.0-0.055*borde*proteccion;
     // Transferencia de salida SDR, con protección de negros, texto y blancos puros.
     float3 x=saturate(color);
@@ -202,5 +265,7 @@ float4 Revelado(float4 pos:SV_Position,float2 uv:TEXCOORD):SV_Target {
 }
 technique AC1ModernGraphics {
     pass { VertexShader=Triangulo; PixelShader=Contacto; RenderTarget0=ACShade; RenderTarget1=ACBounce; }
+    pass { VertexShader=Triangulo; PixelShader=LuzCercana; RenderTarget0=ACGuia; }
+    pass { VertexShader=Triangulo; PixelShader=LuzAmplia; RenderTarget0=ACEntorno; }
     pass { VertexShader=Triangulo; PixelShader=Revelado; }
 }

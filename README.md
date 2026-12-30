@@ -1,14 +1,20 @@
 # Assassin's Creed 1 – Modern Graphics Overhaul
 
-**[Download v1.0.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0)** · [Nexus Mods · ReShade edition](https://www.nexusmods.com/assassinscreed/mods/242) · [Guía en español](docs/ES.md) · [Manual ReShade setup](docs/Manual.txt) · [Source and licenses](docs/Components.md)
+**[Download v1.1.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.1.0)** · [Nexus Mods · ReShade edition](https://www.nexusmods.com/assassinscreed/mods/242) · [Guía en español](docs/ES.md) · [Manual ReShade setup](docs/Manual.txt) · [Source and licenses](docs/Components.md)
 
 Modern Graphics Overhaul gives the original PC release of *Assassin's Creed Director's Cut* more natural lighting in SDR. Look at the shadows where the stone steps meet a wall, the bounce of colour from nearby surfaces and the detail in the folds of a white robe. The shader works with the game's original textures. It uses scene depth and colour, so it only sees surfaces in the current frame.
 
 | ReShade off | ReShade on |
 | --- | --- |
-| [![Courtyard without the shader](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.0.0/CourtyardOff.jpg)](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.0.0/CourtyardOff.jpg) | [![Courtyard with the shader](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.0.0/CourtyardOn.jpg)](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.0.0/CourtyardOn.jpg) |
+| [![Courtyard without the shader](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.1.0/CourtyardOff.jpg)](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.1.0/CourtyardOff.jpg) | [![Courtyard with the shader](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.1.0/CourtyardOn.jpg)](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.1.0/CourtyardOn.jpg) |
 
-Two 4K screenshots taken seconds apart in the same game session in Masyaf. Both use the game's original textures, EaglePatch+ and AltairFix. The character and fog move between frames. [Library before](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.0.0/LibraryOff.jpg) · [Library after](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.0.0/LibraryOn.jpg)
+Two 4K screenshots taken seconds apart in the same game session in Masyaf. Both use the game's original textures, EaglePatch+ and AltairFix. The character and fog move between frames. [Library before](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.1.0/LibraryOff.jpg) · [Library after](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.1.0/LibraryOn.jpg)
+
+## New in 1.1
+
+The shader uses surface orientation to give upward-facing stone and the underside of an arch different amounts of diffuse light. A depth-aware filter estimates local brightness at two scales. This brings out small features in masonry while limiting sharpening in very dark fabric and sunlit highlights. On Linux the two DXVK raster profiles use a small texture detail bias. If fine lines shimmer, set `d3d9.samplerLodBias = 0` in `dxvk.conf` with the game closed. The installer will keep an edited file when removed.
+
+**Upgrading from 1.0.0** · Back up custom settings. For the manual ReShade edition, replace just `AC1ModernGraphics.fx` and reload effects. For a managed installation, use option **6** in the [old installer](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0), review any retained settings and then install 1.1.0. Never overwrite another mod's files. Your game saves are outside the installer.
 
 ## Pick one edition
 
@@ -50,18 +56,20 @@ Both full raster profiles add 4096-pixel shadow maps, a longer detail distance a
 
 ## What was measured
 
-Steam DX9 on Linux, Proton CachyOS Native 11, GeForce RTX 3080, driver 620.85.02, Core i7-6700K. The game ran in an isolated Gamescope session at 3840 × 2160 with a 60 FPS limit. NVENC recorded HEVC Main 10, SDR Rec. 709. Rates below use incoming game frames during two steady sections of each 71-second recording, with a warm shader cache. No frame generation or additional texture pack was used.
+Steam DX9 under Proton CachyOS Native 11, GeForce RTX 3080 with driver 620.85.02 and Core i7-6700K. The game ran in an isolated Gamescope session at 3840 × 2160 with a 60 FPS cap. NVENC recorded HEVC Main 10, SDR Rec. 709. Measurements count frames received from the game, including the time spent waiting for slow frames. No frame generation was used.
 
-| Profile | Library, 17 s | Courtyard area, 18 s | Frames skipped by encoder |
+| 1.1.0 test on this PC | Measured gameplay | Mean rate | Encoder skips during the full recording |
 | --- | ---: | ---: | ---: |
-| ReShade 6.9.1, MSAA off | 59.99 FPS | 60.00 FPS | 0 |
-| Vulkan, SMAA and 4× MSAA | 60.00 FPS | 60.01 FPS | 0 |
+| ReShade 6.9.1, MSAA off, original game textures | 58 s | 60.00 FPS | 0 |
+| Vulkan, SMAA, 4× MSAA, optional local textures | 100 s | 60.00 FPS | 0 |
 
-Short runs cannot predict every mission, city or system. The capture queue can repeat a frame even when the encoder skips none. Lower resolution or try `AC1_STEPS=4` if you need more headroom. Thin geometry, screen edges, moving fog, menus and the HUD may show artifacts. The separate [RTX profile with DLSS Ray Reconstruction](docs/RTX.md#what-to-expect) averaged 51.5 FPS in the library and 45.9 FPS in the courtyard with the public v1.0.0 installer and original game textures. It renders at 1280 × 720 for 4K output.
+The ReShade sample included the library, movement through the doorway and a view of the courtyard. The recording lasted 65 seconds. The Vulkan test included movement through the library and upstairs towards the garden. A separate Vulkan run using the recorder from launch captured 111 seconds of gameplay at 60.00 FPS with no repeated frames in that interval. The whole 150-second recording including startup and shutdown had three frames skipped by the encoder. The optional texture pack is not included. Different routes and textures make these runs unsuitable for ranking the renderers.
+
+A short run cannot predict every mission, city or system. The capture queue can repeat a frame even when the encoder skips none. Lower resolution or try `AC1_STEPS=4` in place of the default 8 for more headroom. Thin geometry, screen edges, moving fog, menus and the HUD may show artifacts. The separate [RTX profile with DLSS Ray Reconstruction](docs/RTX.md#what-to-expect) averaged 51.5 FPS in the library and 45.9 FPS in the courtyard with the v1.0.0 installer and original game textures. It renders at 1280 × 720 for 4K output. The RTX settings are unchanged in 1.1.0.
 
 ## Recording on Linux
 
-The [optional capture source and setup guide](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/tree/v1.0.0/recording) cover the 4K60 NVENC recording path for the Vulkan profile on CachyOS and compatible Arch installations. It is a separate GPL component and is not installed with the graphics mod.
+The [optional capture source and setup guide](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/tree/v1.1.0/recording) cover the 4K60 NVENC recording path for the Vulkan profile on CachyOS and compatible Arch installations. It is a separate GPL component and is not installed with the graphics mod.
 
 ## Development
 

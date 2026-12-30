@@ -20,8 +20,10 @@ type archive struct {
 	name, url, hash, member string
 }
 
-const version = "1.0.0"
-const release = "https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v" + version + "/"
+const version = "1.1.0"
+
+// These three components are byte-identical to their v1.0.0 releases.
+const release = "https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.0.0/"
 
 var loader = archive{"Ultimate-ASI-Loader-NoPDB.zip",
 	"https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v10.1.4/Ultimate-ASI-Loader-NoPDB.zip",
