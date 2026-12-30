@@ -14,7 +14,7 @@ get_repo(){
     git -C "$1" checkout -q --detach FETCH_HEAD
     test "$(git -C "$1" rev-parse HEAD)" = "$3"
 }
-get_repo AC1RTX sephirothteo/Assassin-s-creed1_RTX 7e2f3dbfe05f9fd1924a06ce03a07fb18e46d394
+get_repo AC1RTX sephirothteo/Assassin-s-creed1_RTX bb924848fd46e1c1caab0a0940b3439114e3ac2d
 get_repo MinHook TsudaKageyu/minhook c3fcafdc10146beb5919319d0683e44e3c30d537
 git -C AC1RTX apply "$here/../patches/AC1RTX/local-textures.patch"
 runtime=aedf244c83591584de6b690da08ad55373b1c732
@@ -34,10 +34,10 @@ for f in MinHook/src/{buffer,hook,trampoline,hde/hde32}.c; do
     i686-w64-mingw32-clang -O2 -c -IMinHook/include "$f" -o "obj/$(basename "$f").o"
 done
 for f in AC1RTX/mod/src/*.cpp; do
-    i686-w64-mingw32-clang++ -std=c++20 -O3 -msse2 -c -DNOMINMAX -DWIN32_LEAN_AND_MEAN \
+    i686-w64-mingw32-clang++ -std=c++20 -O3 -msse2 -flto=full -c -DNOMINMAX -DWIN32_LEAN_AND_MEAN \
         -D_CRT_SECURE_NO_WARNINGS -fms-extensions -IMinHook/include -Iinclude "$f" -o "obj/$(basename "$f").o"
 done
-i686-w64-mingw32-clang++ -static -shared -o AC1RTX.asi obj/*.o -luser32 -lgdi32 -lgdiplus -Wl,-s,--no-insert-timestamp
+i686-w64-mingw32-clang++ -flto=full -O3 -static -shared -o AC1RTX.asi obj/*.o -luser32 -lgdi32 -lgdiplus -Wl,-s,--no-insert-timestamp
 python3 "$here/pack.py" "$out/AC1RTX-AC1ModernGraphics-x86.zip" AC1RTX.asi=AC1RTX.asi \
     AC1RTX.txt=AC1RTX/LICENSE MinHook.txt=MinHook/LICENSE.txt Remix-API.txt="$here/../licenses/Remix-API.txt" \
     LICENSE="$here/../LICENSE"

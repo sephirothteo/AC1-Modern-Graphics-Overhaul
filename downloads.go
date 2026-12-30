@@ -20,10 +20,12 @@ type archive struct {
 	name, url, hash, member string
 }
 
-const version = "1.1.0"
+const version = "1.2.0"
 
-// These three components are byte-identical to their v1.0.0 releases.
-const release = "https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.0.0/"
+// AltairFix and vkBasalt keep their original binaries. AC1RTX changed in v1.2.0.
+const releaseBase = "https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v"
+const release = releaseBase + "1.0.0/"
+const rtxRelease = releaseBase + "1.2.0/"
 
 var loader = archive{"Ultimate-ASI-Loader-NoPDB.zip",
 	"https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v10.1.4/Ultimate-ASI-Loader-NoPDB.zip",
@@ -36,7 +38,7 @@ var reshade = archive{"ReShade_Setup_6.9.1.exe",
 	"383354d97bab8378bcc132e2e214010f7220f45021903108754bc4dac01b8eca", "ReShade32.dll"}
 var altair = archive{"AltairFix-1.0.0-Release.zip", release + "AltairFix-1.0.0-Release.zip", "996d5f31157b76843988863c55628bb1486dd1681487de47f9ec9ca83f2827a4", "AltairFix.asi"}
 var vk = archive{"vkBasalt-AC1ModernGraphics-x86_64.zip", release + "vkBasalt-AC1ModernGraphics-x86_64.zip", "b062e7d5b1e13071c6055fa279ad1d5607f006f262e4209998ede2e0f4d11849", "libvkbasalt.so"}
-var acRTX = archive{"AC1RTX-AC1ModernGraphics-x86.zip", release + "AC1RTX-AC1ModernGraphics-x86.zip", "c15604270941c271cb8af9486b375c96e27475b80a28bcca4e9d81d5a8ca35e1", "AC1RTX.asi"}
+var acRTX = archive{"AC1RTX-AC1ModernGraphics-x86.zip", rtxRelease + "AC1RTX-AC1ModernGraphics-x86.zip", "a00d46cb409155a41c0a44c511970d3a031a5e1a6c49291c4267ce47153fff91", "AC1RTX.asi"}
 
 func digest(data []byte) string {
 	return fmt.Sprintf("%x", sha256.Sum256(data))

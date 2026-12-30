@@ -8,22 +8,45 @@
 2. Obtain the [Remix Plus 32-bit game artifact](https://github.com/RemixPlus/remix-plus/actions/runs/52703847604/artifacts/18224540216) from the [upstream run](https://github.com/RemixPlus/remix-plus/actions/runs/52703847604). The tested artifact is `rtx-remix-for-x86-games-583-aedf244-release` from [commit aedf244](https://github.com/RemixPlus/remix-plus/tree/aedf244c83591584de6b690da08ad55373b1c732), API 1.26. GitHub may require sign-in. This is a time-limited development artifact. The expected ZIP SHA-256 is `f7d96635a5109b7259aaf2abbd2be497f25067e08fb10bf2609cff5d6443f724`. If this build expires, use one of the raster profiles until a compatible runtime is verified.
 3. Check that hash before unpacking. Linux users can run `sha256sum archive.zip` with the actual file name. Windows users can run `Get-FileHash .\archive.zip`. Follow the artifact's instructions and place all its files in the separate game folder, including the hidden `.trex` folder. Preserve the licenses. Do not mix client and server builds.
 4. Run `ac1-graphics -game "path/to/your/RTX/copy" -profile rtx -dry-run` and review the plan. Then run the same command without `-dry-run` or use option **4**. The installer checks the game build, both D3D9 libraries, the bridge and Ray Reconstruction. It installs the ASI loader, EaglePatch+, a build of AC1RTX for the Remix Plus API, and local configuration. The runtime itself is a separate download. If a configuration file differs, keep it safe and start from a clean test folder.
-5. For the tested 4K output choose `DisplayWidth=3840`, `DisplayHeight=2160`, `RefreshRate=60`, `Multisampling=0`, `VSynch=0` and `ShadowDistance=0` in `[Graphics]` of the **test profile's** `Assassin.ini`. The game's own shadows are replaced by traced lighting. Leave the game closed while changing the file. The installer does not touch your profile. For 2560 × 1440 change both resolution values and use `rtx.qualityDLSS = 1` in `rtx.conf`.
+5. For the tested 4K output choose `DisplayWidth=3840`, `DisplayHeight=2160`, `RefreshRate=60`, `Multisampling=0`, `VSynch=0`, `ShadowDistance=0`, `PostFX=0` and `AdvancedDynamicLighting=1` in `[Graphics]` of the **test profile's** `Assassin.ini`. The game's own shadows are replaced by traced lighting. Leave the game closed while changing the file. The installer does not touch your profile. For 2560 × 1440 change both resolution values and use `rtx.qualityDLSS = 1` in `rtx.conf`.
 6. Start the DX9 executable from this copy. On Linux, use the generated `AC1ModernGraphics/launch.sh` for this copy only. Check `scripts/AC1RTX.log` for `bridge_initRemixApi -> 0`. Check `rtx-remix/logs/remix-dxvk.log` for `DLSS-RR` and the actual render and output sizes. First startup can be slow. Allow the game to finish saving before leaving.
 7. To remove, close the game, uninstall the RTX profile using option **6** and restore the old launch command. The separately acquired runtime, logs, caches and any modified files remain yours to manage. Keep the saves.
 
 ## What to expect
 
-On an RTX 3080 with an i7-6700K and Proton, Remix used DLSS Ray Reconstruction from **1280 × 720** to **3840 × 2160**. The table shows incoming game frames during two steady sections of each 71-second NVENC recording. The encoder wrote a 60 FPS stream with repeated frames and no encoder skips. Frame generation was off.
+Remix reconstructs **3840 × 2160 from 1280 × 720** with DLSS Ray Reconstruction on this preset. Frame generation is off. The following measurements count new frames delivered by the game to an NVENC recorder on an i7-6700K and RTX 3080 10 GB under Proton. A 60 FPS file can contain repeats.
 
-| Setup | Library, 18 s | Courtyard, 17 s | Repeated frames, library / courtyard |
-| --- | ---: | ---: | ---: |
-| Public v1.0.0 installer with the original game textures | 51.5 FPS | 45.9 FPS | 14.1% / 23.5% |
-| Local build with the optional texture archive | 52.8 FPS | 52.3 FPS | 12.0% / 12.8% |
+One route in Masyaf covers 18 seconds looking into the library, 22 seconds jumping down, moving through the hall and descending the stairs, then 18 seconds looking across the courtyard. The same saved position, controller sequence, local texture pack and 60 FPS limit were used for the rows below. Small differences in NPC positions and the final camera angle are normal.
 
-These are separate runs with slightly different camera positions and runtime setups. They do not measure the effect of replacing textures. Frame rates can fall further while moving. For smoother 4K recording on similar hardware, see the [Vulkan and ReShade results](../README.md#what-was-measured).
+| 4K output while recording | Library | Moving | Courtyard | 58 s mean | Repeated frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1.1.0 | 52.5 | 45.4 | 49.7 | 48.9 FPS | 18.5% |
+| 1.2.0 with other CPU work | 55.4 | 52.6 | 59.5 | 55.6 FPS | 7.3% |
+| 1.2.0 | 59.9 | 56.0 | 60.0 | 58.4 FPS | 2.6% |
+| 1.2.0, fresh game copy | 59.7 | 58.1 | 59.8 | 59.1 FPS | 1.5% |
 
-Reflex is disabled in this profile. Repeated exits completed on the reference PC, although the runtime still logged a warning about live device objects during shutdown. Lighting, glass, transparency, the sky and transitions may differ from the original. Some materials have only approximate shading. The culling optimization is conservative but needs testing in more locations. Treat this as a preview.
+All recordings in this table used NVENC HEVC Main 10 at 60 FPS and had zero encoder skips. The first 1.2.0 run coincided with background compilation. On the next run the lab's CPU temperature guard stopped the test during the exit sequence, after capture had finished. The final run completed the exit sequence normally. The timings cover short game segments with a warm Remix pipeline cache. Busy cities, camera turns and the first launch can be slower.
+
+The 1.2.0 rows include the optional Linux CPU adjustment below. A development build of the same preset averaged 57.8 FPS without it and 58.8 with it. An independent test of the [upstream patch](https://github.com/manusabba97/Assassin-s-creed1_RTX/pull/1) using the game's own textures and CPU adjustment averaged 59.0 FPS. Those runs use different builds. They do not measure texture cost.
+
+### What changed
+
+- Stable opaque objects can stay in Remix across frames. The plugin reuses material lookups and buffers and groups compatible animated surfaces by character. This reduces both CPU work and calls across the bridge.
+- The profile uses LightBVH, fewer lighting samples, lower-cost volumetrics and a slower radiance cache update. The goal is to leave time for geometry updates and Ray Reconstruction in a 16.7 ms frame. Thin edges can shimmer, shadows can change and lighting may take longer to settle after a turn.
+- The in-game NPC limit stayed at 105 and `MaxNPCLODLevel` at 5. Keep `AdvancedDynamicLighting=1`. Switching it off also removes normal maps and layered materials from many surfaces. The original Animus loading effect and HUD stay enabled.
+- To troubleshoot, close the game and edit `scripts/AC1RTX.ini` in the RTX copy. Try `ReuseDistantPoses=0` for uneven motion beyond 16 metres. Try `CullHiddenSkinned=0` for missing character reflections or shadows. To isolate submission issues try `BatchSkinned=0` and `RetainedPlacements=0`. These changes can lower performance. The installer preserves edited files on removal.
+
+### Optional CPU placement on Linux x86-64
+
+Run this once from the unpacked Linux amd64 release directory **after entering a playable scene**. Use your regular desktop account. It requires Python 3 and `pgrep`. Skip it on other layouts or operating systems.
+
+```sh
+python3 tools/rtx-affinity.py "/path/to/your/RTX/copy"
+```
+
+The [helper](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/blob/v1.2.0/tools/rtx-affinity.py) targets only the current user's game and Remix processes with that working directory and four physical cores with sibling pairs 0/4, 1/5, 2/6 and 3/7. It samples active threads for 2.4 seconds, separates the busiest game worker, bridge and command stream, and requests higher priority where already permitted. A restart clears the changes. The installer leaves this step optional.
+
+Reflex stays off. A normal exit can still log a message about device objects remaining at shutdown. Glass, transparency, the sky and transitions may differ from the original. Treat this as a preview. Use a separate save profile.
 
 ## Optional local textures
 
@@ -37,6 +60,10 @@ On Windows you can use `py -3` in place of `python3`. The tool writes a small `A
 
 ## Resumen en español
 
-RTX es una opción experimental para una **copia separada del juego y de la partida**. Requiere el paquete x86 de Remix Plus enlazado arriba, una RTX y una versión de Proton o Windows compatible. Comprueba el SHA-256, extrae el paquete completo junto al ejecutable DX9 y usa la opción **4**. Desactiva el multimuestreo y las sombras originales en la configuración de prueba. En Linux aplica el lanzador solo a esa copia. Si el paquete de desarrollo ha caducado, usa el perfil Vulkan o ReShade.
+RTX es una opción experimental para una **copia separada del juego y de la partida**. Requiere el paquete x86 de Remix Plus enlazado arriba, una RTX y una versión de Proton o Windows compatible. Comprueba el SHA-256, extrae el paquete completo junto al ejecutable DX9 y usa la opción **4**. Si la descarga de desarrollo ha caducado, usa el perfil Vulkan o ReShade.
 
-A 4K se parte de 720p. Con la versión pública 1.0.0, las texturas originales y una RTX 3080 se midieron 51,5 FPS en la biblioteca y 45,9 FPS en el patio. Una prueba independiente con texturas opcionales dio 52,8 y 52,3 FPS. La posición de la cámara y la configuración variaron entre pruebas. La captura a 60 FPS incluye imágenes repetidas. En movimiento puede bajar más. Seguimos viendo un aviso de recursos gráficos al cerrar aunque el juego termina. La opción **6** retira los archivos sin modificar añadidos por el instalador. Conserva tus partidas y gestiona por separado el paquete de Remix Plus.
+Con el juego cerrado, configura la sección `[Graphics]` de `Assassin.ini` en el perfil de prueba como indica el paso 5. Deja `AdvancedDynamicLighting=1` para conservar el relieve y las capas de los materiales. Usa `PostFX=0`, `ShadowDistance=0` y `Multisampling=0`. En Linux aplica el lanzador solo a esa copia. El ajuste opcional de CPU del apartado anterior se ejecuta una vez dentro del juego y dura hasta que salgas. Solo se ha probado en un i7-6700K con la distribución de núcleos indicada.
+
+En Masyaf, con las texturas locales, la RTX 3080 y el grabador activo, una pasada con la versión anterior dio 48,9 FPS. La versión 1.2.0 dio 58,4 y 59,1 FPS en la misma ruta de 58 segundos. Con otras tareas de CPU dio 55,6. DLSS reconstruye 4K desde 720p. Se mide lo que entrega el juego al grabador, sin generación de cuadros. La captura a 60 FPS incluye imágenes repetidas. La tabla recoge todas las pruebas del paquete final en esa ruta.
+
+El muestreo reducido puede producir parpadeos y pérdida de detalle al girar. Si los personajes lejanos se mueven a saltos, prueba `ReuseDistantPoses=0`. Si faltan sombras o reflejos de personajes, prueba `CullHiddenSkinned=0`. Ambos ajustes están en `scripts/AC1RTX.ini` y pueden reducir los FPS. Sigue apareciendo un aviso de recursos gráficos al cerrar. La opción **6** retira los archivos sin modificar añadidos por el instalador. Conserva tus partidas y gestiona por separado el paquete de Remix Plus.

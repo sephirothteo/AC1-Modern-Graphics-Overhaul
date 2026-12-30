@@ -1,6 +1,6 @@
 # Assassin's Creed 1 – Modern Graphics Overhaul
 
-**[Download v1.1.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.1.0)** · [Nexus Mods · ReShade edition](https://www.nexusmods.com/assassinscreed/mods/242) · [Guía en español](docs/ES.md) · [Manual ReShade setup](docs/Manual.txt) · [Source and licenses](docs/Components.md)
+**[Download v1.2.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.2.0)** · [Nexus Mods · ReShade edition](https://www.nexusmods.com/assassinscreed/mods/242) · [Guía en español](docs/ES.md) · [Manual ReShade setup](docs/Manual.txt) · [Source and licenses](docs/Components.md)
 
 Modern Graphics Overhaul gives the original PC release of *Assassin's Creed Director's Cut* more natural lighting in SDR. Look at the shadows where the stone steps meet a wall, the bounce of colour from nearby surfaces and the detail in the folds of a white robe. The shader works with the game's original textures. It uses scene depth and colour, so it only sees surfaces in the current frame.
 
@@ -10,11 +10,17 @@ Modern Graphics Overhaul gives the original PC release of *Assassin's Creed Dire
 
 Two 4K screenshots taken seconds apart in the same game session in Masyaf. Both use the game's original textures, EaglePatch+ and AltairFix. The character and fog move between frames. [Library before](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.1.0/LibraryOff.jpg) · [Library after](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.1.0/LibraryOn.jpg)
 
-## New in 1.1
+## New in 1.2
+
+The experimental [RTX profile](docs/RTX.md) keeps stable opaque objects in Remix, groups animated surfaces by character and reduces the number of lighting samples per frame. Distant poses can be reused briefly. Keep `AdvancedDynamicLighting=1` for surface detail and set `PostFX=0` in the separate RTX profile. The [test results](docs/RTX.md#what-to-expect) cover both stationary views and a moving section.
+
+**Upgrading from 1.1.0** · Only RTX users need this update. Back up the settings for the RTX copy. Use option **6** in the [1.1.0 installer](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.1.0), review any retained files, then use option **4** in 1.2.0. Refresh the AC1RTX archive if you install offline. The standalone ReShade ZIP on GitHub and Nexus Mods stays at 1.1.0.
+
+## Shader changes in 1.1
 
 The shader uses surface orientation to give upward-facing stone and the underside of an arch different amounts of diffuse light. A depth-aware filter estimates local brightness at two scales. This brings out small features in masonry while limiting sharpening in very dark fabric and sunlit highlights. On Linux the two DXVK raster profiles use a small texture detail bias. If fine lines shimmer, set `d3d9.samplerLodBias = 0` in `dxvk.conf` with the game closed. The installer will keep an edited file when removed.
 
-**Upgrading from 1.0.0** · Back up custom settings. For the manual ReShade edition, replace just `AC1ModernGraphics.fx` and reload effects. For a managed installation, use option **6** in the [old installer](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0), review any retained settings and then install 1.1.0. Never overwrite another mod's files. Your game saves are outside the installer.
+**Upgrading from 1.0.0** · Back up custom settings. For the manual ReShade edition, replace just `AC1ModernGraphics.fx` and reload effects. For a managed installation, use option **6** in the [old installer](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0), review any retained settings and then install 1.2.0. Never overwrite another mod's files. Your game saves are outside the installer.
 
 ## Pick one edition
 
@@ -65,11 +71,11 @@ Steam DX9 under Proton CachyOS Native 11, GeForce RTX 3080 with driver 620.85.02
 
 The ReShade sample included the library, movement through the doorway and a view of the courtyard. The recording lasted 65 seconds. The Vulkan test included movement through the library and upstairs towards the garden. A separate Vulkan run using the recorder from launch captured 111 seconds of gameplay at 60.00 FPS with no repeated frames in that interval. The whole 150-second recording including startup and shutdown had three frames skipped by the encoder. The optional texture pack is not included. Different routes and textures make these runs unsuitable for ranking the renderers.
 
-A short run cannot predict every mission, city or system. The capture queue can repeat a frame even when the encoder skips none. Lower resolution or try `AC1_STEPS=4` in place of the default 8 for more headroom. Thin geometry, screen edges, moving fog, menus and the HUD may show artifacts. The separate [RTX profile with DLSS Ray Reconstruction](docs/RTX.md#what-to-expect) averaged 51.5 FPS in the library and 45.9 FPS in the courtyard with the v1.0.0 installer and original game textures. It renders at 1280 × 720 for 4K output. The RTX settings are unchanged in 1.1.0.
+A short run cannot predict every mission, city or system. The capture queue can repeat a frame even when the encoder skips none. Lower resolution or try `AC1_STEPS=4` in place of the default 8 for more headroom. Thin geometry, screen edges, moving fog, menus and the HUD may show artifacts. The experimental [1.2.0 RTX profile](docs/RTX.md#what-to-expect) averaged 58.4 and 59.1 FPS in two 58-second recordings with local textures and optional CPU placement. A run with concurrent CPU work averaged 55.6. DLSS Ray Reconstruction scales 1280 × 720 to 4K. Motion can still dip below 60 FPS.
 
 ## Recording on Linux
 
-The [optional capture source and setup guide](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/tree/v1.1.0/recording) cover the 4K60 NVENC recording path for the Vulkan profile on CachyOS and compatible Arch installations. It is a separate GPL component and is not installed with the graphics mod.
+The [optional capture source and setup guide](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/tree/v1.2.0/recording) cover the 4K60 NVENC recording path for the Vulkan profile on CachyOS and compatible Arch installations. It is a separate GPL component and is not installed with the graphics mod.
 
 ## Development
 
