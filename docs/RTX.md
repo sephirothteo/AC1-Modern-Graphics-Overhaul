@@ -14,7 +14,14 @@
 
 ## What to expect
 
-In one 4K test with an RTX 3080, i7-6700K and Proton, the runtime rendered at **1280 × 720** and reconstructed to **3840 × 2160**. NVENC recorded 60 frames per second, including repeated frames. Actual game input averaged **52.8 FPS** indoors over 18 seconds and **52.3 FPS** outdoors over 17 seconds. There were slower frames during movement. No frame generation was used. This particular test included a local texture pack, separate from the download.
+On an RTX 3080 with an i7-6700K and Proton, Remix used DLSS Ray Reconstruction from **1280 × 720** to **3840 × 2160**. The table shows incoming game frames during two steady sections of each 71-second NVENC recording. The encoder wrote a 60 FPS stream with repeated frames and no encoder skips. Frame generation was off.
+
+| Setup | Library, 18 s | Courtyard, 17 s | Repeated frames, library / courtyard |
+| --- | ---: | ---: | ---: |
+| Public v1.0.0 installer with the original game textures | 51.5 FPS | 45.9 FPS | 14.1% / 23.5% |
+| Local build with the optional texture archive | 52.8 FPS | 52.3 FPS | 12.0% / 12.8% |
+
+These are separate runs with slightly different camera positions and runtime setups. They do not measure the effect of replacing textures. Frame rates can fall further while moving. For smoother 4K recording on similar hardware, see the [Vulkan and ReShade results](../README.md#what-was-measured).
 
 Reflex is disabled in this profile. Repeated exits completed on the reference PC, although the runtime still logged a warning about live device objects during shutdown. Lighting, glass, transparency, the sky and transitions may differ from the original. Some materials have only approximate shading. The culling optimization is conservative but needs testing in more locations. Treat this as a preview.
 
@@ -32,4 +39,4 @@ On Windows you can use `py -3` in place of `python3`. The tool writes a small `A
 
 RTX es una opción experimental para una **copia separada del juego y de la partida**. Requiere el paquete x86 de Remix Plus enlazado arriba, una RTX y una versión de Proton o Windows compatible. Comprueba el SHA-256, extrae el paquete completo junto al ejecutable DX9 y usa la opción **4**. Desactiva el multimuestreo y las sombras originales en la configuración de prueba. En Linux aplica el lanzador solo a esa copia. Si el paquete de desarrollo ha caducado, usa el perfil Vulkan o ReShade.
 
-A 4K se parte de 720p. Se midieron 52,8 FPS en la biblioteca y 52,3 FPS en el patio con una RTX 3080 y texturas opcionales. En movimiento puede bajar más. Seguimos viendo un aviso de recursos gráficos al cerrar aunque el juego termina. La opción **6** retira los archivos sin modificar añadidos por el instalador. Conserva tus partidas y gestiona por separado el paquete de Remix Plus.
+A 4K se parte de 720p. Con la versión pública 1.0.0, las texturas originales y una RTX 3080 se midieron 51,5 FPS en la biblioteca y 45,9 FPS en el patio. Una prueba independiente con texturas opcionales dio 52,8 y 52,3 FPS. La posición de la cámara y la configuración variaron entre pruebas. La captura a 60 FPS incluye imágenes repetidas. En movimiento puede bajar más. Seguimos viendo un aviso de recursos gráficos al cerrar aunque el juego termina. La opción **6** retira los archivos sin modificar añadidos por el instalador. Conserva tus partidas y gestiona por separado el paquete de Remix Plus.

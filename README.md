@@ -57,7 +57,7 @@ Steam DX9 on Linux, Proton CachyOS Native 11, GeForce RTX 3080, driver 620.85.02
 | ReShade 6.9.1, MSAA off | 59.99 FPS | 60.00 FPS | 0 |
 | Vulkan, SMAA and 4× MSAA | 60.00 FPS | 60.01 FPS | 0 |
 
-Short runs cannot predict every mission, city or system. The capture queue can repeat a frame even when the encoder skips none. Lower resolution or try `AC1_STEPS=4` if you need more headroom. Thin geometry, screen edges, moving fog, menus and the HUD may show artifacts. The separate path-traced profile is slower. These numbers apply only to the two raster profiles above.
+Short runs cannot predict every mission, city or system. The capture queue can repeat a frame even when the encoder skips none. Lower resolution or try `AC1_STEPS=4` if you need more headroom. Thin geometry, screen edges, moving fog, menus and the HUD may show artifacts. The separate [RTX profile with DLSS Ray Reconstruction](docs/RTX.md#what-to-expect) averaged 51.5 FPS in the library and 45.9 FPS in the courtyard with the public v1.0.0 installer and original game textures. It renders at 1280 × 720 for 4K output.
 
 ## Recording on Linux
 

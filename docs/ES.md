@@ -45,7 +45,7 @@ Para desinstalar, cierra el juego y usa la opción **6** de la misma versión. R
 
 En un i7-6700K y una RTX 3080 con Proton, los perfiles ReShade y Vulkan rondaron los 60 FPS durante dos tramos de 17 y 18 segundos en Masyaf, grabando a 3840 × 2160 con NVENC. No se usó generación de fotogramas. El resultado depende del equipo, la zona y las tareas en segundo plano. Los menús, las zonas con niebla y los bordes de la pantalla pueden mostrar artefactos. Prueba `AC1_STEPS=4` para reducir el coste del efecto. El valor predeterminado es 7.
 
-La [opción RTX](RTX.md) es experimental. A 4K usa reconstrucción DLSS desde 1280 × 720 y puede quedar bastante por debajo de 60 FPS. Si buscas fluidez para jugar o grabar, empieza por Vulkan en Linux o ReShade en Windows.
+La [opción RTX](RTX.md) es experimental. A 4K usa reconstrucción DLSS desde 1280 × 720. Con el instalador público y las texturas originales se midieron 51,5 FPS en la biblioteca y 45,9 FPS en el patio. El vídeo a 60 FPS incluye imágenes repetidas. Si buscas fluidez para jugar o grabar, empieza por Vulkan en Linux o ReShade en Windows.
 
 ## Grabación en Linux
 
