@@ -1,0 +1,104 @@
+ASSASSIN'S CREED 1 - MODERN GRAPHICS OVERHAUL
+Version 1.0.0  |  Direct3D 9  |  SDR  |  English / Español
+
+ENGLISH
+
+This is the standalone ReShade edition. It adds contact shadows, subtle
+reflected colour, distance haze and adaptive detail to the 2008 PC game.
+It needs scene depth for the lighting. The post-processing sees only
+what is on screen and may also affect menus and the HUD.
+
+1. Close the game. Use the standard ReShade installer from https://reshade.me/
+   for AssassinsCreed_Dx9.exe. Choose DirectX 9. Version 6.9.1 was tested.
+   No shader packs are needed. Skip this step if ReShade is already set up.
+   Back up your existing preset and ReShade.ini before making changes.
+   A different d3d9.dll, including RTX Remix, needs its own game folder.
+2. Copy the AC1ModernGraphics folder next to AssassinsCreed_Dx9.exe.
+   Keep the subfolders intact. Do not overwrite another installation.
+3. Choose the DX9 executable, turn in-game multisampling off and restart.
+   Press Home to open ReShade. In Settings, add the effect search path
+   .\AC1ModernGraphics\Shaders
+   and reload effects. On Home, browse to the preset
+   .\AC1ModernGraphics\AC1ModernGraphics.ini
+   and check that AC1ModernGraphics is enabled.
+4. In Add-ons > Generic Depth, enable "Copy depth buffer before clear
+   operations". Leave the clear index on automatic. Restart if necessary.
+   If configuring by file, close the game and merge just these keys into
+   the existing [DEPTH] section of ReShade.ini, or add that section once.
+
+[DEPTH]
+DepthCopyBeforeClears=1
+DepthCopyAtClearIndex=0
+UseAspectRatioHeuristics=1
+DrawStatsHeuristic=0
+
+5. To compare, toggle the technique on Home. For a depth check, disable
+   Performance Mode, set AC1_VIEW=1 in the preprocessor definitions and
+   reload. Near objects should be dark and the background lighter. A blank
+   image or just HUD shapes means the wrong depth buffer is selected.
+   Select the full-resolution scene in Generic Depth. Restore AC1_VIEW=0.
+   AC1_VIEW=2 shows shadowing and 3 compares left (off) to right (on).
+   For lower GPU usage try AC1_STEPS=4. Default is 7. Reload after editing.
+
+Wine / Proton needs native x86 d3dcompiler_47 and a native override for
+d3d9 and d3dcompiler_47 in the game prefix. Steam launch options, if
+the game already starts in DX9, can include
+WINEDLLOVERRIDES="d3d9=n,b;d3dcompiler_47=n,b" %command%
+
+To remove, switch back to your old preset, remove the search path and
+restore your previous depth settings. Close the game. Remove only the two
+files added under AC1ModernGraphics and their empty folders. If you also
+want to remove ReShade, use its own installer.
+
+ESPAÑOL
+
+Esta es la edición independiente para ReShade. Añade sombras de contacto,
+luz reflejada de color, neblina a distancia y detalle adaptativo al juego
+de PC de 2008. La iluminación necesita la profundidad de la escena. El
+efecto solo conoce los objetos visibles y puede afectar a los menús y al HUD.
+
+1. Cierra el juego. Instala la versión estándar de ReShade desde
+   https://reshade.me/ para AssassinsCreed_Dx9.exe. Elige DirectX 9.
+   Probado con la versión 6.9.1. No hace falta descargar paquetes de efectos.
+   Si ya usas ReShade, guarda tu configuración y tu preset antes de empezar.
+   Si usas otro d3d9.dll, como el de RTX Remix, usa otra carpeta del juego.
+2. Copia la carpeta AC1ModernGraphics junto a AssassinsCreed_Dx9.exe.
+   Conserva las subcarpetas y evita sobrescribir una instalación previa.
+3. Abre el ejecutable DX9, desactiva el multimuestreo y reinicia el juego.
+   Pulsa Inicio para abrir ReShade. En Settings, añade la ruta de efectos
+   .\AC1ModernGraphics\Shaders
+   y recarga los efectos. En Home, elige el preset
+   .\AC1ModernGraphics\AC1ModernGraphics.ini
+   y comprueba que AC1ModernGraphics esté activo.
+4. En Add-ons > Generic Depth activa "Copy depth buffer before clear
+   operations". Deja la selección de borrado en automático. Reinicia si
+   hace falta. Para configurarlo a mano, cierra el juego y combina las
+   cuatro claves de [DEPTH] indicadas arriba con las de ReShade.ini.
+   Evita duplicar la sección y conserva los demás ajustes.
+5. Activa y desactiva el efecto en Home para comparar. Para comprobar la
+   profundidad, desactiva Performance Mode, añade AC1_VIEW=1 a las
+   definiciones del preprocesador y recarga. Debes ver los objetos cercanos
+   oscuros y el fondo claro. Si solo ves la interfaz o un color plano,
+   selecciona la escena a resolución completa en Generic Depth.
+   Vuelve a AC1_VIEW=0 para jugar. El valor 2 enseña las sombras y el 3
+   divide la pantalla en antes (izquierda) y después (derecha).
+   Si necesitas ganar rendimiento, prueba AC1_STEPS=4. El valor normal es 7.
+
+En Wine o Proton necesitas d3dcompiler_47 nativo de 32 bits y activar las
+bibliotecas nativas d3d9 y d3dcompiler_47 en el prefijo del juego. Arriba
+tienes un ejemplo de opciones de Steam para el ejecutable DX9.
+
+Para desinstalar, recupera tu preset, quita la ruta de efectos y restaura
+tus ajustes de profundidad. Cierra el juego. Retira solo los dos archivos
+añadidos dentro de AC1ModernGraphics y las carpetas que queden vacías.
+Si quieres quitar ReShade, usa su instalador.
+
+CREDITS / CRÉDITOS
+
+Original shader and preset by sephirothteo. MIT license in LICENSE.txt.
+Created with OpenAI Codex assistance for code and text.
+Código y texto creados con ayuda de OpenAI Codex.
+ReShade by crosire and contributors is required separately.
+ReShade, de crosire y colaboradores, se instala por separado.
+Unofficial fan project. Proyecto de la comunidad sin afiliación oficial.
+https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul

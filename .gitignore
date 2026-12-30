@@ -1,0 +1,8 @@
+/dist/
+/ac1-graphics
+/ac1-graphics.exe
+/build/
+__pycache__/
+*.pyc
+.DS_Store
+/recording/.runtime/

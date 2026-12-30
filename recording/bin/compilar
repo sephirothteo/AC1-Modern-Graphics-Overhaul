@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+# Compila el grabador y su capa privada de Vulkan sin instalar nada en el sistema.
+set -euo pipefail
+cd -- "$(dirname -- "$(realpath -- "$0")")"/..
+umask 077
+tmp=$(mktemp -d)
+trap 'python -c "import shutil,sys; shutil.rmtree(sys.argv[1])" "$tmp"' EXIT
+inc="$tmp/usr/include"
+mkdir -p "$inc"
+descargar() {
+    curl -fsSL --retry 2 --proto '=https' --proto-redir '=https' -o "$2" "$1"
+    printf '%s  %s\n' "$3" "$2" | sha256sum --status -c -
+}
+paquete_arch() {
+    local url sha paquete
+    read -r url sha paquete < <(pacman -Sddp --print-format '%l %h %n' "$1")
+    [[ "$1" == "$paquete" && "$sha" =~ ^[0-9a-f]{64}$ ]]
+    descargar "$url" "$tmp/$1.pkg" "$sha" ||
+        descargar "https://geo.mirror.pkgbuild.com/extra/os/x86_64/${url##*/}" "$tmp/$1.pkg" "$sha"
+    printf '%s  %s\n' "$sha" "$tmp/$1.pkg" | sha256sum --status -c -
+}
+cabecera() {
+    if [[ -r "/usr/include/$2" ]]; then
+        ln -s "/usr/include/${2%%/*}" "$inc/${2%%/*}"
+        return
+    fi
+    paquete_arch "$1"
+    bsdtar -xf "$tmp/$1.pkg" -C "$tmp" usr/include
+}
+cabecera simde simde/x86/sse2.h
+cabecera vulkan-headers vulkan/vulkan.h
+descargar 'https://codeload.github.com/nowrep/obs-vkcapture/tar.gz/refs/tags/v1.5.6' "$tmp/vk.tar.gz" 4f0eecd574cf4765bf8a4c5e09b7c764d1c4a9128e6c6fea99e2c6474c494fe0
+tar -xzf "$tmp/vk.tar.gz" -C "$tmp"
+d="$tmp/obs-vkcapture-1.5.6"
+python src/adaptar.py "$d"
+cmake -S "$d" -B "$tmp/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSIMDe_INCLUDE_DIR="$inc" -DVulkan_INCLUDE_DIR="$inc" -DCMAKE_C_FLAGS="-I/usr/include/obs -I\"$inc\""
+cmake --build "$tmp/build" -j2 --target linux-vkcapture VkLayer_obs_vkcapture
+flags=$(pkg-config --cflags --libs libobs wayland-client)
+read -r -a obs_flags <<< "$flags"
+gcc -I/usr/include/obs -I"$inc" -O2 -Wall -Wextra -o "$tmp/grabar" src/grabar.c "${obs_flags[@]}"
+dest="$PWD/.runtime/captura"
+locales="$dest/usr/share/obs/obs-plugins/linux-vkcapture/locale"
+mkdir -p .runtime/bin "$dest/usr/lib/obs-plugins" "$dest/vulkan/implicit_layer.d" "$locales"
+jq --arg ruta "$dest/usr/lib/libVkLayer_obs_vkcapture.so" '.layer.library_path=$ruta' "$tmp/build/obs_vkcapture_64.json" > "$tmp/capa.json"
+for programa in obs-nvenc-test obs-ffmpeg-mux; do
+    ln -sfn "/usr/bin/$programa" ".runtime/bin/$programa"
+done
+install -m 644 "$d"/data/locale/{en-US,es-ES}.ini "$locales/"
+install -m 644 "$d/LICENSE" "$dest/"
+install -m 755 "$tmp/build/libVkLayer_obs_vkcapture.so" "$dest/usr/lib/"
+install -m 755 "$tmp/build/linux-vkcapture.so" "$dest/usr/lib/obs-plugins/"
+install -m 644 "$tmp/capa.json" "$dest/vulkan/implicit_layer.d/obs_vkcapture_64.json"
+install -m 755 "$tmp/grabar" .runtime/bin/

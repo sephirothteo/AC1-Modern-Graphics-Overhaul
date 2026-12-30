@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Abre el juego y graba solo su salida. El escritorio y el micrófono quedan fuera."""
+# SPDX-License-Identifier: GPL-2.0-only
+import atexit
+import datetime
+import fcntl
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import re
+import struct
+import subprocess as sp
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = Path(os.environ.get('AC1_RECORDINGS_DIR', Path.home() / 'Videos')).expanduser().resolve()
+BUS = 'ac1_4k_' + str(os.getpid())
+TMP = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}')) / 'ac1-4k'
+SIGNAL = TMP / 'sesion'
+QUEUE = TMP / 'cola'
+EXE = 'AssassinsCreed_'
+GIB = 1024**3
+modules = []
+rec = None
+
+def aviso(msg, error=False):
+    print(msg, flush=True)
+    if shutil.which('notify-send'):
+        sp.run(['notify-send', '-a', 'AC1 Modern Graphics Overhaul', '-i', 'steam_icon_15100',
+                '-u', 'critical' if error else 'normal', '-t', '8000', 'Assassin’s Creed · 4K60', msg],
+                stderr=sp.DEVNULL, check=False)
+
+def pulse(*args):
+    return sp.check_output(['pactl', *args], text=True, timeout=6).strip()
+
+def load(mod, *opts):
+    module = pulse('load-module', mod, *opts)
+    modules.append((module, mod))
+
+def cleanup():
+    SIGNAL.unlink(missing_ok=True)
+    if rec and rec.poll() is None:
+        rec.send_signal(signal.SIGINT)
+        try:
+            rec.wait(timeout=18)
+        except sp.TimeoutExpired:
+            aviso('El grabador está tardando en cerrar. Comprueba el archivo.', True)
+    for num, name in reversed(modules):
+        try:
+            items = pulse('list','short','modules').splitlines()
+            if any(row.startswith(f'{num}\t{name}\t') and BUS in row for row in items):
+                pulse('unload-module', num)
+        except sp.SubprocessError:
+            pass
+    QUEUE.unlink(missing_ok=True)
+    try:
+        TMP.rmdir()
+    except OSError:
+        pass
+
+def vigilar_sonido():
+    sinks = json.loads(pulse('-f', 'json', 'list', 'sinks'))
+    dest = next((s['index'] for s in sinks if s['name'] == BUS), None)
+    if dest is None:
+        return False
+    inputs = json.loads(pulse('-f','json','list','sink-inputs'))
+    ok = False
+    for inp in inputs:
+        p = inp['properties']
+        if (p.get('application.name') == "Assassin's Creed" or
+                p.get('application.process.binary','').lower().startswith('assassinscreed_')):
+            if inp['sink'] != dest:
+                pulse('move-sink-input', str(inp['index']), BUS)
+            ok = True
+    return ok
+
+def end(*_):
+    if rec and rec.poll() is None:
+        rec.send_signal(signal.SIGINT)
+    else:
+        raise SystemExit(0)
+
+def juego_activo():
+    return sp.run(['pgrep','-ixu', str(os.getuid()), EXE],stdout=sp.DEVNULL).returncode == 0
+
+def tiempos_cpu():
+    # La suma de los ocho primeros campos ya incluye los tiempos guest.
+    with open('/proc/stat', encoding='ascii') as stats:
+        ticks = list(map(int, stats.readline().split()[1:9]))
+    return sum(ticks), ticks[3] + ticks[4]
+
+def comprobar_carga():
+    motivos = []
+    try:
+        total, reposo = tiempos_cpu()
+        muestras = []
+        for _ in range(2):
+            time.sleep(0.45)
+            nuevo, libre = tiempos_cpu()
+            if nuevo > total:
+                muestras.append(100 * (1 - (libre - reposo) / (nuevo - total)))
+            total, reposo = nuevo, libre
+        if len(muestras) == 2 and min(muestras) >= 50:
+            motivos.append(f'El procesador está al {sum(muestras)/2:.0f} % antes de abrir el juego.')
+    except (OSError, ValueError, IndexError):
+        pass
+    if shutil.which('nvidia-smi'):
+        try:
+            info = sp.check_output(['nvidia-smi','--query-gpu=memory.free,utilization.gpu',
+                  '--format=csv,noheader,nounits'], text=True, timeout=4)
+            memoria, uso = map(int, info.splitlines()[0].split(','))
+            if memoria < 5400 or uso >= 75:
+                motivos.append(f'La gráfica está al {uso} % y quedan {memoria} MiB libres.')
+        except (OSError, ValueError, IndexError, sp.SubprocessError):
+            pass
+    if motivos:
+        aviso(' '.join(motivos) + ' Para mantener los 60 FPS, deja que terminen las tareas pesadas en segundo plano.')
+
+def main():
+    global rec
+    if len(sys.argv) > 1:
+        print('AC1_RECORDINGS_DIR=/path/to/videos bin/grabar-ac1')
+        return 0 if sys.argv[1:] in (['--help'], ['-h']) else 2
+    if not (ROOT/'.runtime/bin/grabar').is_file():
+        raise RuntimeError('Ejecuta bin/compilar antes de grabar.')
+    os.umask(0o077)
+    TMP.mkdir(mode=0o700,exist_ok=True)
+    if TMP.is_symlink() or TMP.stat().st_uid != os.getuid():
+        raise RuntimeError('No se pudo reservar el directorio de sesión.')
+    lock = os.open(TMP, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock)
+        aviso('Ya hay una sesión de Assassin’s Creed en curso. Ciérrala antes de iniciar otra grabación.')
+        return 0
+    atexit.register(cleanup)
+    if juego_activo():
+        raise RuntimeError('Cierra Assassin’s Creed y vuelve a abrirlo con este acceso para grabar.')
+    if not OUT.is_dir() or not os.access(OUT,os.W_OK):
+        raise RuntimeError(f'Comprueba que la carpeta {OUT} existe y permite escribir.')
+    free = shutil.disk_usage(OUT).free
+    if free < 10*GIB:
+        raise RuntimeError('Quedan menos de 10 GiB para la grabación.')
+    if free < 180*GIB:
+        aviso(f'Solo quedan {free/GIB:.0f} GiB. Comprueba el espacio durante la partida.')
+    file = OUT / datetime.datetime.now().strftime('AC1_%Y-%m-%d_%H-%M-%S.mkv')
+    if file.exists():
+        raise RuntimeError('Ya hay una grabación con ese nombre.')
+    comprobar_carga()
+    for sig in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP):
+        signal.signal(sig, end)
+    original = pulse('get-default-sink')
+    load('module-null-sink','sink_name='+BUS,
+         'sink_properties=device.description=AC1_4K priority.session=1','rate=48000','channels=2')
+    load('module-loopback','source='+BUS+'.monitor','sink='+original,
+         'latency_msec=20','source_dont_move=true','sink_dont_move=true')
+    if pulse('get-default-sink') == BUS:
+        pulse('set-default-sink',original)
+    QUEUE.unlink(missing_ok=True)
+    with QUEUE.open('xb') as f:
+        f.write(bytes(128))
+    env = dict(os.environ, AC1_COLA=str(QUEUE))
+    rec = sp.Popen([ROOT/'.runtime/bin/grabar',ROOT/'.runtime/captura',BUS,file,EXE],
+                   env=env,stdout=sp.PIPE,stderr=sp.STDOUT,text=True,errors='replace',bufsize=1)
+    grabando = audio = aviso_audio = aviso_carga = False
+    perdidos = sin_audio = 0
+    ultimo = None
+    inicio = time.monotonic()
+    for line in rec.stdout:
+        if line.startswith(('AC1_', 'error:', 'No se pudo', 'Sin señal', 'Menos de')):
+            print(line.strip(),flush=True)
+        if line.startswith('AC1_LISTO'):
+            SIGNAL.write_text(str(os.getpid()) + '\n')
+            aviso('Abriendo Steam. Espera al aviso de grabación antes de jugar.')
+            sp.Popen(['steam','steam://rungameid/15100'], stdin=sp.DEVNULL,
+                     stdout=sp.DEVNULL,stderr=sp.DEVNULL,start_new_session=True)
+        elif line.startswith('AC1_GRABANDO'):
+            inicio = time.monotonic()
+            grabando = True
+            aviso('Grabando el juego en 4K a 60 FPS. Cierra el juego para guardar el vídeo.')
+        if line.startswith(('AC1_STATS','AC1_GRABANDO')):
+            try:
+                audio = vigilar_sonido()
+            except (sp.SubprocessError,ValueError):
+                audio = False
+            sin_audio = 0 if audio else sin_audio+1
+            if sin_audio>=3 and not aviso_audio and time.monotonic()-inicio>16 and juego_activo():
+                aviso('No detecto el audio del juego. Comprueba el sonido antes de continuar.', True)
+                aviso_audio = True
+            juego,leidos,rep,saltos,_,ahora,pausa=struct.unpack_from('<7Q',QUEUE.read_bytes())
+            m=re.search(r'lag=(\d+) omitidos=(\d+)',line)
+            drop=max(int(m[1]),int(m[2])) if m else 0
+            if ultimo and leidos>ultimo[0] and ahora>ultimo[4]:
+                # El juego deja de presentar imágenes mientras carga la memoria.
+                # Una pausa entre zonas no equivale a sobrecarga sostenida.
+                promedio=(juego-ultimo[3])*1e9/(ahora-ultimo[4])
+                recuento=leidos-ultimo[0]
+                duplicados=rep-ultimo[2]
+                print(f'AC1_JUEGO {promedio:.2f} fps, {duplicados} repeticiones y {saltos-ultimo[5]} saltos',flush=True)
+                transicion=(pausa>400_000_000 and pausa>ultimo[6] or time.monotonic_ns()-ahora>400_000_000
+                            or ahora-ultimo[4]>6_000_000_000)
+                if time.monotonic()-inicio < 55 or transicion:
+                    perdidos=0
+                elif drop-ultimo[1]>0.02*recuento or duplicados>0.035*recuento or promedio<57.5:
+                    perdidos+=1
+                else:
+                    perdidos=0
+                if perdidos>=3 and not aviso_carga and juego_activo():
+                    aviso('La captura está perdiendo fluidez. Pausa el juego y deja que terminen las tareas pesadas en segundo plano.', True)
+                    aviso_carga=True
+            else:
+                perdidos=0
+            ultimo=(leidos,drop,rep,juego,ahora,saltos,pausa)
+    code=rec.wait()
+    if not grabando:
+        raise RuntimeError('No llegó señal del juego en 4K. No se grabó el escritorio. Cierra el juego y comprueba la resolución y Steam.')
+    if code or not file.exists() or file.stat().st_size < 4096:
+        raise RuntimeError(f'La captura se ha interrumpido. Revisa {file.name} en recordings.')
+    aviso(f'Vídeo guardado en {file}')
+    return 0
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (OSError,sp.SubprocessError,RuntimeError) as err:
+        aviso(str(err),True)
+        sys.exit(1)

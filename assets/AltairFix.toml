@@ -1,0 +1,35 @@
+[metadata]
+version = "1.0.0"
+
+[debug]
+enable_logging = false
+log_level = 6
+
+[fixes]
+renderer_crash_guard = true
+cpu_core_limit = false
+render_unfocused = false
+mute_audio_background = false
+telemetry_mode = "off"
+skip_intro = false
+physics_mode = "off"
+xinput_controllers = false
+controller_hotplug = false
+ps3_controls = false
+achievement_toasts = false
+achievement_defender_fix = false
+
+[graphics]
+distance_lod = 8
+max_npcs = 105
+shadow_distance = 4
+cull_small = 2.0
+cull_medium = 2.0
+shadow_size = 4096
+msaa_all_resolutions = false
+
+[mods]
+enabled = ""
+
+[display]
+mode = "fullscreen"

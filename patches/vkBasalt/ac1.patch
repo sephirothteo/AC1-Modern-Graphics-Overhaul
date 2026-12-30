@@ -1,0 +1,359 @@
+diff --git a/src/ac1_depth.hpp b/src/ac1_depth.hpp
+new file mode 100644
+index 0000000..81c7d5b
+--- /dev/null
++++ b/src/ac1_depth.hpp
+@@ -0,0 +1,122 @@
++// Adapted for AC1 Modern Graphics Overhaul. SPDX-License-Identifier: MIT
++#pragma once
++#include "logical_device.hpp"
++#include "format.hpp"
++#include "image_view.hpp"
++#include "memory.hpp"
++
++namespace vkBasalt
++{
++    // DXVK creates several depth buffers. The scene uses the multisampled
++    // attachment matching the swapchain. Only the resolved copy is sampled.
++    inline bool ac1DynamicRenderingEnabled(const VkDeviceCreateInfo* info)
++    {
++        auto current = static_cast<const VkBaseInStructure*>(info->pNext);
++        for (; current; current = current->pNext)
++        {
++            if (current->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES)
++                return reinterpret_cast<const VkPhysicalDeviceVulkan13Features*>(current)->dynamicRendering;
++            if (current->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES)
++                return reinterpret_cast<const VkPhysicalDeviceDynamicRenderingFeatures*>(current)->dynamicRendering;
++        }
++        return false;
++    }
++
++    inline void ac1Release(LogicalDevice* p)
++    {
++        auto& r = p->resolve;
++        if (r.sourceView)
++            p->vkd.DestroyImageView(p->device, r.sourceView, nullptr);
++        if (r.attachment)
++            p->vkd.DestroyImageView(p->device, r.attachment, nullptr);
++        if (r.sampled)
++            p->vkd.DestroyImageView(p->device, r.sampled, nullptr);
++        if (r.image)
++            p->vkd.DestroyImage(p->device, r.image, nullptr);
++        if (r.memory)
++            p->vkd.FreeMemory(p->device, r.memory, nullptr);
++        r = {};
++        p->depthIndex = 0;
++    }
++
++    inline bool ac1Allocate(LogicalDevice* p, VkImage source, VkFormat format)
++    {
++        if (!p->vki.GetPhysicalDeviceProperties2)
++            return false;
++        VkPhysicalDeviceDepthStencilResolveProperties modes{};
++        modes.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_STENCIL_RESOLVE_PROPERTIES;
++        VkPhysicalDeviceProperties2 properties{};
++        properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
++        properties.pNext = &modes;
++        p->vki.GetPhysicalDeviceProperties2(p->physicalDevice, &properties);
++        if (!(modes.supportedDepthResolveModes & VK_RESOLVE_MODE_SAMPLE_ZERO_BIT) ||
++            (isStencilFormat(format) && !(modes.supportedStencilResolveModes & VK_RESOLVE_MODE_SAMPLE_ZERO_BIT)))
++            return false;
++        auto& r = p->resolve;
++        VkImageCreateInfo ci{};
++        ci.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
++        ci.imageType = VK_IMAGE_TYPE_2D;
++        ci.format = format;
++        ci.extent = {r.extent.width, r.extent.height, 1};
++        ci.mipLevels = ci.arrayLayers = 1;
++        ci.samples = VK_SAMPLE_COUNT_1_BIT;
++        ci.tiling = VK_IMAGE_TILING_OPTIMAL;
++        ci.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
++        ci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
++        ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++        VkImage target;
++        if (p->vkd.CreateImage(p->device, &ci, nullptr, &target) != VK_SUCCESS)
++            return false;
++        r.image = target;
++        VkMemoryRequirements req;
++        p->vkd.GetImageMemoryRequirements(p->device, r.image, &req);
++        VkMemoryAllocateInfo ai{};
++        ai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
++        ai.allocationSize = req.size;
++        ai.memoryTypeIndex = findMemoryTypeIndex(p, req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
++        VkDeviceMemory memory;
++        if (ai.memoryTypeIndex >= VK_MAX_MEMORY_TYPES || p->vkd.AllocateMemory(p->device, &ai, nullptr, &memory) != VK_SUCCESS)
++            return false;
++        r.memory = memory;
++        if (p->vkd.BindImageMemory(p->device, r.image, memory, 0) != VK_SUCCESS)
++            return false;
++        const auto mask = VK_IMAGE_ASPECT_DEPTH_BIT | (isStencilFormat(format) ? VK_IMAGE_ASPECT_STENCIL_BIT : 0);
++        r.sourceView = createImageViews(p, format, {source}, VK_IMAGE_VIEW_TYPE_2D, mask)[0];
++        r.attachment = createImageViews(p, format, {r.image}, VK_IMAGE_VIEW_TYPE_2D, mask)[0];
++        r.sampled = createImageViews(p, format, {r.image}, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_DEPTH_BIT)[0];
++        return r.sourceView && r.attachment && r.sampled;
++    }
++
++    inline void ac1Resolve(LogicalDevice* p, VkCommandBuffer cmd, VkFormat format, VkImageMemoryBarrier& barrier)
++    {
++        const auto& r = p->resolve;
++        auto pre = barrier;
++        pre.newLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
++        pre.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
++        VkImageMemoryBarrier barriers[] = {pre, pre};
++        barriers[1].image = r.image;
++        barriers[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++        barriers[1].srcAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
++        p->vkd.CmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
++                                  0, 0, nullptr, 0, nullptr, 2, barriers);
++        VkRenderingAttachmentInfo depth{};
++        depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
++        depth.imageView = r.sourceView;
++        depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
++        depth.resolveMode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
++        depth.resolveImageView = r.attachment;
++        depth.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
++        depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
++        depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
++        VkRenderingInfo rendering{};
++        rendering.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
++        rendering.renderArea.extent = r.extent;
++        rendering.layerCount = 1;
++        rendering.pDepthAttachment = &depth;
++        if (isStencilFormat(format))
++            rendering.pStencilAttachment = &depth;
++        p->vkd.CmdBeginRendering(cmd, &rendering);
++        p->vkd.CmdEndRendering(cmd);
++        barrier.image = r.image;
++    }
++}
+diff --git a/src/basalt.cpp b/src/basalt.cpp
+index 59d0255..8b211d1 100644
+--- a/src/basalt.cpp
++++ b/src/basalt.cpp
+@@ -1,3 +1,4 @@
++// Modified for AC1 Modern Graphics Overhaul.
+ #include "vulkan_include.hpp"
+ 
+ #include <algorithm>
+@@ -15,6 +16,7 @@
+ 
+ #include "logical_device.hpp"
+ #include "logical_swapchain.hpp"
++#include "ac1_depth.hpp"
+ 
+ #include "image_view.hpp"
+ #include "sampler.hpp"
+@@ -254,6 +256,8 @@ namespace vkBasalt
+         pLogicalDevice->supportsMutableFormat = supportsMutableFormat;
+ 
+         fillDispatchTableDevice(*pDevice, gdpa, &pLogicalDevice->vkd);
++        pLogicalDevice->dynamicRendering = ac1DynamicRenderingEnabled(pCreateInfo)
++            && pLogicalDevice->vkd.CmdBeginRendering && pLogicalDevice->vkd.CmdEndRendering;
+ 
+         uint32_t count;
+ 
+@@ -309,9 +313,12 @@ namespace vkBasalt
+             pLogicalDevice->vkd.DestroyCommandPool(device, pLogicalDevice->commandPool, pAllocator);
+         }
+ 
++        for (const auto& depth : pLogicalDevice->depthImages)
++            pLogicalDevice->vkd.DestroyImageView(device, depth.view, nullptr);
++        ac1Release(pLogicalDevice);
++        auto key = GetKey(device);
+         pLogicalDevice->vkd.DestroyDevice(device, pAllocator);
+-
+-        deviceMap.erase(GetKey(device));
++        deviceMap.erase(key);
+     }
+ 
+     VKAPI_ATTR VkResult VKAPI_CALL vkBasalt_CreateSwapchainKHR(VkDevice                        device,
+@@ -631,8 +638,21 @@ namespace vkBasalt
+         scoped_lock l(globalLock);
+ 
+         LogicalDevice* pLogicalDevice = deviceMap[GetKey(device)].get();
+-        if (isDepthFormat(pCreateInfo->format) && pCreateInfo->samples == VK_SAMPLE_COUNT_1_BIT
+-            && ((pCreateInfo->usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT) == VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))
++        if (!isDepthFormat(pCreateInfo->format) || !(pCreateInfo->usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT)
++            || pCreateInfo->imageType != VK_IMAGE_TYPE_2D || pCreateInfo->arrayLayers != 1
++            || !pLogicalDevice->depthImages.empty() || !pLogicalDevice->pendingDepthImages.empty())
++            return pLogicalDevice->vkd.CreateImage(device, pCreateInfo, pAllocator, pImage);
++
++        const auto size = pCreateInfo->extent;
++        const bool scene = std::any_of(swapchainMap.begin(), swapchainMap.end(), [&](const auto& entry) {
++            const auto& chain = entry.second;
++            return chain && chain->pLogicalDevice == pLogicalDevice && chain->imageExtent.width == size.width
++                && chain->imageExtent.height == size.height;
++        });
++        const bool msaa = pCreateInfo->samples != VK_SAMPLE_COUNT_1_BIT;
++        const bool wantMS = pConfig->getOption<int32_t>("ac1MSAA", 1) != 0;
++        if (scene && (wantMS ? (msaa && pLogicalDevice->dynamicRendering)
++                            : (!msaa && ++pLogicalDevice->depthIndex == static_cast<uint32_t>(pConfig->getOption<int32_t>("ac1Depth", 2)))))
+         {
+             Logger::debug("detected depth image with format: " + convertToString(pCreateInfo->format));
+             Logger::debug(std::to_string(pCreateInfo->extent.width) + "x" + std::to_string(pCreateInfo->extent.height));
+@@ -640,10 +660,17 @@ namespace vkBasalt
+                 std::to_string((pCreateInfo->usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT) == VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT));
+ 
+             VkImageCreateInfo modifiedCreateInfo = *pCreateInfo;
+-            modifiedCreateInfo.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
++            if (!msaa)
++                modifiedCreateInfo.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
+             VkResult result = pLogicalDevice->vkd.CreateImage(device, &modifiedCreateInfo, pAllocator, pImage);
+             if (result == VK_SUCCESS)
++            {
++                if (msaa)
++                    pLogicalDevice->resolve.extent = {size.width, size.height};
++                Logger::debug("AC1 scene depth: " + std::to_string(size.width) + "x" + std::to_string(size.height)
++                              + ", samples=" + std::to_string(pCreateInfo->samples));
+                 pLogicalDevice->pendingDepthImages.emplace(*pImage, pCreateInfo->format);
++            }
+ 
+             return result;
+         }
+@@ -684,7 +711,15 @@ namespace vkBasalt
+         const VkFormat format = it->second;
+         pending.erase(it);
+         VkImageView view = createImageViews(pLogicalDevice, format, {image}, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_ASPECT_DEPTH_BIT)[0];
+-        if (view != VK_NULL_HANDLE)
++        if (view == VK_NULL_HANDLE || (pLogicalDevice->resolve.extent.width && !ac1Allocate(pLogicalDevice, image, format)))
++        {
++            if (view != VK_NULL_HANDLE)
++                pLogicalDevice->vkd.DestroyImageView(device, view, nullptr);
++            ac1Release(pLogicalDevice);
++            Logger::err("AC1 depth unavailable. Continuing without resolved depth.");
++            return result;
++        }
++        pLogicalDevice->vkd.DeviceWaitIdle(device);
+         {
+             pLogicalDevice->depthImages.push_back({image, view, format});
+             if (pLogicalDevice->depthImages.size() == 1)
+@@ -701,11 +736,14 @@ namespace vkBasalt
+         scoped_lock l(globalLock);
+ 
+         LogicalDevice* pLogicalDevice = deviceMap[GetKey(device)].get();
+-        pLogicalDevice->pendingDepthImages.erase(image);
++        if (pLogicalDevice->pendingDepthImages.erase(image))
++            ac1Release(pLogicalDevice);
+         auto& images = pLogicalDevice->depthImages;
+         auto  it     = std::find_if(images.begin(), images.end(), [image](const DepthImage& depth) { return depth.image == image; });
+         if (it != images.end())
+         {
++            pLogicalDevice->vkd.DeviceWaitIdle(device);
++            ac1Release(pLogicalDevice);
+             const bool active = it == images.begin();
+             pLogicalDevice->vkd.DestroyImageView(device, it->view, nullptr);
+             images.erase(it);
+diff --git a/src/command_buffer.cpp b/src/command_buffer.cpp
+index a49cb71..eac5519 100644
+--- a/src/command_buffer.cpp
++++ b/src/command_buffer.cpp
+@@ -1,4 +1,6 @@
++// Modified for AC1 Modern Graphics Overhaul.
+ #include "command_buffer.hpp"
++#include "ac1_depth.hpp"
+ 
+ #include "format.hpp"
+ #include "util.hpp"
+@@ -42,7 +44,7 @@ namespace vkBasalt
+ 
+         for (auto& effect : effects)
+         {
+-            effect->useDepthImage(depthImageView);
++            effect->useDepthImage(depthImageView && pLogicalDevice->resolve.sampled ? pLogicalDevice->resolve.sampled : depthImageView);
+         }
+ 
+         for (uint32_t i = 0; i < commandBuffers.size(); i++)
+@@ -57,7 +59,7 @@ namespace vkBasalt
+             memoryBarrier.image               = depthImage;
+             memoryBarrier.oldLayout           = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+             memoryBarrier.newLayout           = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+-            memoryBarrier.srcAccessMask       = 0;
++            memoryBarrier.srcAccessMask       = VK_ACCESS_MEMORY_WRITE_BIT;
+             memoryBarrier.dstAccessMask       = VK_ACCESS_SHADER_READ_BIT;
+             memoryBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+             memoryBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+@@ -67,11 +69,13 @@ namespace vkBasalt
+             memoryBarrier.subresourceRange.levelCount     = 1;
+             memoryBarrier.subresourceRange.baseArrayLayer = 0;
+             memoryBarrier.subresourceRange.layerCount     = 1;
++            if (depthImageView && pLogicalDevice->resolve.sampled)
++                ac1Resolve(pLogicalDevice, commandBuffers[i], depthFormat, memoryBarrier);
+ 
+             if (depthImageView)
+             {
+                 pLogicalDevice->vkd.CmdPipelineBarrier(commandBuffers[i],
+-                                                       VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
++                                                       VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                                        VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                                        0,
+                                                        0,
+@@ -90,11 +94,12 @@ namespace vkBasalt
+ 
+             memoryBarrier.oldLayout     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+             memoryBarrier.newLayout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+-            memoryBarrier.dstAccessMask = 0;
++            memoryBarrier.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
++            memoryBarrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+             if (depthImageView)
+             {
+                 pLogicalDevice->vkd.CmdPipelineBarrier(commandBuffers[i],
+-                                                       VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
++                                                       VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                                        VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                                        0,
+                                                        0,
+diff --git a/src/logical_device.hpp b/src/logical_device.hpp
+index 5bc7568..f8d08f8 100644
+--- a/src/logical_device.hpp
++++ b/src/logical_device.hpp
+@@ -1,3 +1,4 @@
++// Modified for AC1 Modern Graphics Overhaul.
+ #ifndef LOGICAL_DEVICE_HPP_INCLUDED
+ #define LOGICAL_DEVICE_HPP_INCLUDED
+ #include <vector>
+@@ -30,6 +31,18 @@ namespace vkBasalt
+         VkCommandPool    commandPool;
+         bool             supportsMutableFormat;
+ 
++        struct Resolve
++        {
++            VkExtent2D extent{};
++            VkImage image = VK_NULL_HANDLE;
++            VkDeviceMemory memory = VK_NULL_HANDLE;
++            VkImageView sourceView = VK_NULL_HANDLE;
++            VkImageView attachment = VK_NULL_HANDLE;
++            VkImageView sampled = VK_NULL_HANDLE;
++        } resolve;
++        bool dynamicRendering = false;
++        uint32_t depthIndex = 0;
++
+         // Applications can bind memory in a different order than they create images.
+         std::unordered_map<VkImage, VkFormat> pendingDepthImages;
+         std::vector<DepthImage>               depthImages;
+diff --git a/src/vkfuncs.hpp b/src/vkfuncs.hpp
+index e0e782e..6214a40 100644
+--- a/src/vkfuncs.hpp
++++ b/src/vkfuncs.hpp
+@@ -1,3 +1,4 @@
++// Modified for AC1 Modern Graphics Overhaul.
+ 
+ #define VK_INSTANCE_FUNCS \
+     FORVKFUNC(DestroyInstance) \
+@@ -6,6 +7,7 @@
+     FORVKFUNC(GetPhysicalDeviceFormatProperties) \
+     FORVKFUNC(GetPhysicalDeviceMemoryProperties) \
+     FORVKFUNC(GetPhysicalDeviceQueueFamilyProperties) \
++    FORVKFUNC(GetPhysicalDeviceProperties2) \
+     FORVKFUNC(GetPhysicalDeviceProperties)
+ 
+ #define VK_DEVICE_FUNCS \
+@@ -15,6 +17,9 @@
+     FORVKFUNC(BeginCommandBuffer) \
+     FORVKFUNC(BindBufferMemory) \
+     FORVKFUNC(BindImageMemory) \
++    FORVKFUNC(DeviceWaitIdle) \
++    FORVKFUNC(CmdBeginRendering) \
++    FORVKFUNC(CmdEndRendering) \
+     FORVKFUNC(CmdBeginRenderPass) \
+     FORVKFUNC(CmdBindDescriptorSets) \
+     FORVKFUNC(CmdBindPipeline) \

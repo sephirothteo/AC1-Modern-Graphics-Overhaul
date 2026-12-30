@@ -1,0 +1,69 @@
+diff --git a/src/rendervulkan.cpp b/src/rendervulkan.cpp
+index 47e3d96..e30dc60 100644
+--- a/src/rendervulkan.cpp
++++ b/src/rendervulkan.cpp
+@@ -1207,6 +1207,25 @@ VkPipeline CVulkanDevice::compilePipeline(uint32_t layerCount, uint32_t ycbcrMas
+ 	return result;
+ }
+ 
++void CVulkanDevice::shutdown()
++{
++	if ( !m_bInitialized )
++		return;
++
++	if ( m_pipelineThread.joinable() )
++	{
++		m_pipelineThread.request_stop();
++		m_pipelineThread.join();
++	}
++
++	// Global destructors can run after the Vulkan driver has been unloaded.
++	// Drop the references that need its dispatch table while it is still live.
++	waitIdle();
++	m_unusedCmdBufs.clear();
++	g_output = {};
++	m_bInitialized = false;
++}
++
+ void CVulkanDevice::compileAllPipelines(std::stop_token st)
+ {
+ 	pthread_setname_np( pthread_self(), "gamescope-shdr" );
+@@ -1233,12 +1252,13 @@ void CVulkanDevice::compileAllPipelines(std::stop_token st)
+ 						continue;
+ 					if (blur_layers > layerCount)
+ 						continue;
++					if (st.stop_requested())
++						return;
+ 
+ 					VkPipeline newPipeline = compilePipeline(layerCount, ycbcrMask, info.shaderType, blur_layers, info.compositeDebug, info.colorspaceMask, info.outputEOTF, info.itmEnable);
+ 					{
+ 						std::lock_guard<std::mutex> lock(m_pipelineMutex);
+ 						PipelineInfo_t key = {info.shaderType, layerCount, ycbcrMask, blur_layers, info.compositeDebug};
+-						if (st.stop_requested()) return;
+ 						auto result = m_pipelineMap.emplace(std::make_pair(key, newPipeline));
+ 						if (!result.second)
+ 							vk.DestroyPipeline(device(), newPipeline, nullptr);
+diff --git a/src/rendervulkan.hpp b/src/rendervulkan.hpp
+index 75381eb..97d6745 100644
+--- a/src/rendervulkan.hpp
++++ b/src/rendervulkan.hpp
+@@ -853,6 +853,7 @@ class CVulkanDevice
+ {
+ public:
+ 	bool BInit(VkInstance instance, VkSurfaceKHR surface);
++	void shutdown();
+ 
+ 	VkSampler sampler(SamplerState key);
+ 	VkPipeline pipeline(ShaderType type, uint32_t layerCount = 1, uint32_t ycbcrMask = 0, uint32_t blur_layers = 0, uint32_t colorspace_mask = 0, uint32_t output_eotf = EOTF_Gamma22, bool itm_enable = false);
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index 0a5d746..ee99f86 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -8713,6 +8713,7 @@ steamcompmgr_exit(void)
+ 	g_VirtualConnectorFocuses.clear();
+ 
+ 	vulkan_present_wait_shutdown();
++	g_device.shutdown();
+ 
+     gamescope::IBackend::Set( nullptr );
+ 

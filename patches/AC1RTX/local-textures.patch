@@ -1,0 +1,88 @@
+--- a/mod/src/remix.cpp
++++ b/mod/src/remix.cpp
+@@ -201,6 +201,66 @@
+ }
+ #endif
+ 
++struct LocalDds {
++  uint32_t key, offset, length, width, height, mips, format;
++};
++
++uint32_t surfaceKey(const uint8_t* data, size_t count) {
++  static const auto crc = []() {
++    std::array<uint32_t,256> table{};
++    for (uint32_t n=0; n<256; ++n) {
++      auto r=n;
++      for (int j=0; j<8; ++j) r = (r>>1) ^ ((r&1)? 0xedb88320u : 0u);
++      table[n]=r;
++    }
++    return table;
++  }();
++  uint32_t n=~0u;
++  for (size_t j=0;j<count;++j) n=crc[(n^data[j])&255u] ^ (n>>8);
++  return n;
++}
++
++bool replaceFromLocalZip(D3DSURFACE_DESC& desc, UINT& mips, std::vector<uint8_t>& data, size_t level0Size) {
++  static const auto index=[](){
++    std::map<uint32_t,LocalDds> entries;
++    if (FILE* f=std::fopen("scripts/mods/AC1_Natural.idx","rb")) {
++      LocalDds e{};
++      while(std::fread(&e, sizeof(e), 1, f)==1) entries[e.key]=e;
++      std::fclose(f);
++    }
++    log::line("Local texture index: %zu",entries.size());
++    return entries;
++  }();
++  if (index.empty() || !level0Size || level0Size>data.size()) return false;
++  auto it=index.find(surfaceKey(data.data(),level0Size));
++  if(it==index.end())return false;
++  const auto& d=it->second;
++  if (!d.width || !d.height || d.width>8192 || d.height>8192 || d.mips>14 || !d.mips ||
++      d.length>64u*1024u*1024u || d.offset<128 || d.offset>0x7fffffffu ||
++      (d.format!=D3DFMT_DXT1 && d.format!=D3DFMT_DXT5 && d.format!=D3DFMT_A8R8G8B8)) return false;
++  uint64_t bytes=0;
++  for (uint32_t l=0;l<d.mips;++l) {
++    auto x=std::max(1u,d.width>>l), y=std::max(1u,d.height>>l);
++    bytes+=d.format==D3DFMT_A8R8G8B8 ? x*y*4 : ((x+3)/4)*((y+3)/4)*(d.format==D3DFMT_DXT1?8:16);
++  }
++  if(bytes!=d.length)return false;
++  FILE* f=std::fopen("scripts/mods/AC1_Natural.zip","rb");
++  if(!f)return false;
++  std::vector<uint8_t> payload(d.length);
++  bool ok=std::fseek(f,static_cast<long>(d.offset),SEEK_SET)==0 &&
++     std::fread(payload.data(),1,d.length,f)==d.length;
++  std::fclose(f);
++  if(!ok)return false;
++  data.swap(payload);
++  static unsigned loaded=0;
++  log::line("Local DDS %u %08X %ux%u -> %ux%u",++loaded,d.key,desc.Width,desc.Height,d.width,d.height);
++  desc.Width=d.width;
++  desc.Height=d.height;
++  desc.Format=static_cast<D3DFORMAT>(d.format);
++  mips=d.mips;
++  return true;
++}
++
+ // Uploads `tex` on first use; returns its hash (0 if it cannot be converted).
+ uint64_t ensureTexture(IDirect3DTexture9* tex) {
+   auto it = s_textures.find(tex);
+@@ -212,7 +272,7 @@
+   D3DSURFACE_DESC desc = {};
+   remixapi_Format format = {};
+   if (SUCCEEDED(tex->GetLevelDesc(0, &desc)) && remixFormatFor(desc.Format, format)) {
+-    const UINT levels = tex->GetLevelCount();
++    UINT levels = tex->GetLevelCount();
+     std::vector<uint8_t> data;
+     bool ok = true;
+     size_t level0Size = 0;
+@@ -226,6 +286,9 @@
+       const uint32_t header[3] = { desc.Width, desc.Height, static_cast<uint32_t>(desc.Format) };
+       entry.contentHash = pbr::fnv1a(data.data(), level0Size,
+                                      pbr::fnv1a(reinterpret_cast<const uint8_t*>(header), sizeof(header)));
++      if (replaceFromLocalZip(desc, levels, data, level0Size)) {
++        remixFormatFor(desc.Format, format);
++      }
+       entry.hash = 0xAC1E000000000000ull | (uint64_t(++s_textureSerial) << 32) | reinterpret_cast<uintptr_t>(tex);
+       remixapi_TextureInfo info = {};
+       info.sType = REMIXAPI_STRUCT_TYPE_TEXTURE_INFO;
