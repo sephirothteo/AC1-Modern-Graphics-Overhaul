@@ -1,6 +1,6 @@
 # Assassin's Creed 1 – Modern Graphics Overhaul
 
-**[Download v1.0.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0)** · [Guía en español](docs/ES.md) · [Manual ReShade setup](docs/Manual.txt) · [Source and licenses](docs/Components.md)
+**[Download v1.0.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0)** · [Nexus Mods · ReShade edition](https://www.nexusmods.com/assassinscreed/mods/242) · [Guía en español](docs/ES.md) · [Manual ReShade setup](docs/Manual.txt) · [Source and licenses](docs/Components.md)
 
 Modern Graphics Overhaul gives the original PC release of *Assassin's Creed Director's Cut* more natural lighting in SDR. Look at the shadows where the stone steps meet a wall, the bounce of colour from nearby surfaces and the detail in the folds of a white robe. The shader works with the game's original textures. It uses scene depth and colour, so it only sees surfaces in the current frame.
 

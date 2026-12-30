@@ -1,6 +1,6 @@
 # Assassin's Creed 1 – Modern Graphics Overhaul
 
-**[Descargar la versión 1.0.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0)** · [Comparativa y mediciones](../README.md) · [Guía manual](Manual.txt)
+**[Descargar la versión 1.0.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0)** · [Nexus Mods · Edición ReShade](https://www.nexusmods.com/assassinscreed/mods/242) · [Comparativa y mediciones](../README.md) · [Guía manual](Manual.txt)
 
 El mod mejora la iluminación de *Assassin's Creed Director's Cut* para PC. En los escalones y las juntas de la piedra verás sombras de contacto. Cerca de una pared, la ropa recoge parte del color de la superficie. La curva de luz recupera detalle en las sombras, mantiene los blancos y separa el fondo con una ligera neblina. Todo se calcula a partir de la imagen y la profundidad visibles. Funciona con las texturas originales.
 
