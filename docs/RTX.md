@@ -24,12 +24,33 @@ One route in Masyaf covers 18 seconds looking into the library, 22 seconds jumpi
 | 1.2.0 with other CPU work | 55.4 | 52.6 | 59.5 | 55.6 FPS | 7.3% |
 | 1.2.0 | 59.9 | 56.0 | 60.0 | 58.4 FPS | 2.6% |
 | 1.2.0, fresh game copy | 59.7 | 58.1 | 59.8 | 59.1 FPS | 1.5% |
+| 1.3.0, pass 1 | 59.1 | 55.9 | 59.0 | 57.9 FPS | 3.6% |
+| 1.3.0, pass 2 | 59.6 | 52.1 | 59.2 | 56.6 FPS | 5.7% |
 
-All recordings in this table used NVENC HEVC Main 10 at 60 FPS and had zero encoder skips. The first 1.2.0 run coincided with background compilation. On the next run the lab's CPU temperature guard stopped the test during the exit sequence, after capture had finished. The final run completed the exit sequence normally. The timings cover short game segments with a warm Remix pipeline cache. Busy cities, camera turns and the first launch can be slower.
+All recordings in this table used NVENC HEVC Main 10 at 60 FPS and had zero encoder skips. The first 1.2.0 run coincided with background compilation. On the next run the lab's CPU temperature guard stopped the test during the exit sequence, after capture had finished. The last 1.2.0 run completed the exit sequence normally. The timings cover short game segments with a warm Remix pipeline cache. Busy cities, camera turns and the first launch can be slower.
 
-The 1.2.0 rows include the optional Linux CPU adjustment below. A development build of the same preset averaged 57.8 FPS without it and 58.8 with it. An independent test of the [upstream patch](https://github.com/manusabba97/Assassin-s-creed1_RTX/pull/1) using the game's own textures and CPU adjustment averaged 59.0 FPS. Those runs use different builds. They do not measure texture cost.
+The 1.2.0 and 1.3.0 rows include the optional Linux CPU adjustment below. A development build of the 1.2.0 preset averaged 57.8 FPS without it and 58.8 with it. An independent test of the [upstream patch](https://github.com/manusabba97/Assassin-s-creed1_RTX/pull/1) using the game's own textures and CPU adjustment averaged 59.0 FPS. Those runs use different builds. They do not measure texture cost.
 
-### What changed
+### Compare the two RTX profiles
+
+| RTX 1.2.0 | RTX 1.3.0 |
+| --- | --- |
+| [![Library with RTX 1.2](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.3.0/RTX-1.2-Library.jpg)](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.3.0/RTX-1.2-Library.jpg) | [![Library with RTX 1.3](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.3.0/RTX-1.3-Library.jpg)](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v1.3.0/RTX-1.3-Library.jpg) |
+
+Open each 4K screenshot at full size and compare the books to the left of the window, the masonry around the arch and the railing. Separate runs use the same starting view, local AC1 Natural textures and 720p input to DLSS Ray Reconstruction. Subtle movement, light sampling and exposure can differ between frames. The texture archive is separate from the download.
+
+### Adjust the 1.3.0 picture
+
+Close the game before editing the RTX copy. The installer preserves modified files on removal. Save your changes separately before reinstalling.
+
+- The new `rtx-remix/colorgrade/AC1Daylight.conf` preset applies a small warmth and contrast adjustment in linear light before tone mapping. To use the default color response, set `rtx.tonemap.gradePreset = None` and `rtx.tonemap.exposureBias = -0.57` in `rtx.conf`.
+- Texture filtering uses up to 16× anisotropy and a small negative mip bias. If edges shimmer during a pan, try `rtx.upscalingMipBias = 0`. If sharpening brings out noise, change `rtx.sharpening.sharpness` from `0.27` to `0`. This also skips the sharpening pass.
+- The profile slightly reduces bloom and turns off simulated chromatic aberration and vignetting. Surface roughness now affects diffuse light. Existing normal maps still supply the surface detail. No extra texture pack is required for these changes.
+- The plugin requests the most detailed available model for eligible scenery within 28 m. Farther away, its distance for model selection is multiplied by 0.66. Characters keep their own detail rules. In `scripts/AC1RTX.ini` set `ForceMaxLod=0` to restore the earlier distance behaviour.
+
+The second 1.3.0 pass used a fresh game copy with the same warm pipeline cache. The GPU also ran the recorder. These figures describe a short route and include normal run-to-run variation. Compare moving and stationary sections separately. The test does not establish a locked frame rate or a speed increase over 1.2.0.
+
+### Renderer changes in 1.2.0
 
 - Stable opaque objects can stay in Remix across frames. The plugin reuses material lookups and buffers and groups compatible animated surfaces by character. This reduces both CPU work and calls across the bridge.
 - The profile uses LightBVH, fewer lighting samples, lower-cost volumetrics and a slower radiance cache update. The goal is to leave time for geometry updates and Ray Reconstruction in a 16.7 ms frame. Thin edges can shimmer, shadows can change and lighting may take longer to settle after a turn.
@@ -44,7 +65,7 @@ Run this once from the unpacked Linux amd64 release directory **after entering a
 python3 tools/rtx-affinity.py "/path/to/your/RTX/copy"
 ```
 
-The [helper](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/blob/v1.2.0/tools/rtx-affinity.py) targets only the current user's game and Remix processes with that working directory and four physical cores with sibling pairs 0/4, 1/5, 2/6 and 3/7. It samples active threads for 2.4 seconds, separates the busiest game worker, bridge and command stream, and requests higher priority where already permitted. A restart clears the changes. The installer leaves this step optional.
+The [helper](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/blob/v1.3.0/tools/rtx-affinity.py) targets only the current user's game and Remix processes with that working directory and four physical cores with sibling pairs 0/4, 1/5, 2/6 and 3/7. It samples active threads for 2.4 seconds, separates the busiest game worker, bridge and command stream, and requests higher priority where already permitted. A restart clears the changes. The installer leaves this step optional.
 
 Reflex stays off. A normal exit can still log a message about device objects remaining at shutdown. Glass, transparency, the sky and transitions may differ from the original. Treat this as a preview. Use a separate save profile.
 
@@ -64,6 +85,8 @@ RTX es una opción experimental para una **copia separada del juego y de la part
 
 Con el juego cerrado, configura la sección `[Graphics]` de `Assassin.ini` en el perfil de prueba como indica el paso 5. Deja `AdvancedDynamicLighting=1` para conservar el relieve y las capas de los materiales. Usa `PostFX=0`, `ShadowDistance=0` y `Multisampling=0`. En Linux aplica el lanzador solo a esa copia. El ajuste opcional de CPU del apartado anterior se ejecuta una vez dentro del juego y dura hasta que salgas. Solo se ha probado en un i7-6700K con la distribución de núcleos indicada.
 
-En Masyaf, con las texturas locales, la RTX 3080 y el grabador activo, una pasada con la versión anterior dio 48,9 FPS. La versión 1.2.0 dio 58,4 y 59,1 FPS en la misma ruta de 58 segundos. Con otras tareas de CPU dio 55,6. DLSS reconstruye 4K desde 720p. Se mide lo que entrega el juego al grabador, sin generación de cuadros. La captura a 60 FPS incluye imágenes repetidas. La tabla recoge todas las pruebas del paquete final en esa ruta.
+En Masyaf, con las texturas locales, la RTX 3080 y el grabador activo, una pasada con la versión 1.1.0 dio 48,9 FPS. La versión 1.2.0 dio 58,4 y 59,1 FPS en la misma ruta de 58 segundos. Con otras tareas de CPU dio 55,6. La versión 1.3.0 dio 57,9 y 56,6 FPS en esta ruta y 52,1–55,9 FPS durante el movimiento. DLSS reconstruye 4K desde 720p. Se mide lo que entrega el juego al grabador, sin generación de cuadros. La captura a 60 FPS incluye imágenes repetidas. La tabla recoge todas las pruebas del paquete final en esa ruta.
+
+La versión 1.3.0 añade `rtx-remix/colorgrade/AC1Daylight.conf`. Con el juego cerrado, puedes editar `rtx.conf`. Usa `rtx.tonemap.gradePreset = None` para quitar el ajuste de color, `rtx.upscalingMipBias = 0` si ves parpadeos en las texturas y `rtx.sharpening.sharpness = 0` para quitar el enfoque. En los objetos compatibles del escenario se solicita el modelo de mayor detalle hasta 28 m. Para volver a las distancias anteriores, cambia `ForceMaxLod=0` en `scripts/AC1RTX.ini`.
 
 El muestreo reducido puede producir parpadeos y pérdida de detalle al girar. Si los personajes lejanos se mueven a saltos, prueba `ReuseDistantPoses=0`. Si faltan sombras o reflejos de personajes, prueba `CullHiddenSkinned=0`. Ambos ajustes están en `scripts/AC1RTX.ini` y pueden reducir los FPS. Sigue apareciendo un aviso de recursos gráficos al cerrar. La opción **6** retira los archivos sin modificar añadidos por el instalador. Conserva tus partidas y gestiona por separado el paquete de Remix Plus.

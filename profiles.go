@@ -104,6 +104,7 @@ func profileFiles(profile, platform, game string) ([]component, error) {
 		include("scripts/AC1RTX.ini", "assets/rtx/AC1RTX.ini")
 		include(".trex/bridge.conf", "assets/rtx/bridge.conf")
 		include("rtx.conf", "assets/rtx/rtx.conf")
+		include("rtx-remix/colorgrade/AC1Daylight.conf", "assets/rtx/AC1Daylight.conf")
 		include("dxvk.conf", "assets/rtx/dxvk.conf")
 	}
 	return files, readErr

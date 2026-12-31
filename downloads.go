@@ -20,7 +20,7 @@ type archive struct {
 	name, url, hash, member string
 }
 
-const version = "1.2.0"
+const version = "1.3.0"
 
 // AltairFix and vkBasalt keep their original binaries. AC1RTX changed in v1.2.0.
 const releaseBase = "https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/download/v"

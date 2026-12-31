@@ -8,7 +8,7 @@ The full profiles check the Steam executable of *Assassin's Creed Director's Cut
 
 ## Online and offline installation
 
-The [source list](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/blob/v1.2.0/downloads.go) contains the exact URLs, checksums and selected archive members. The installer reads downloaded files in memory and checks the SHA-256 of each archive before extracting any member. A failed download or mismatched hash aborts installation. It does not run the ReShade setup program. For offline use, place only the archives needed for your profile in the same directory, with the names below, and pass `-offline "path/to/directory"`. `-dry-run` prints the URLs and hashes.
+The [source list](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/blob/v1.3.0/downloads.go) contains the exact URLs, checksums and selected archive members. The installer reads downloaded files in memory and checks the SHA-256 of each archive before extracting any member. A failed download or mismatched hash aborts installation. It does not run the ReShade setup program. For offline use, place only the archives needed for your profile in the same directory, with the names below, and pass `-offline "path/to/directory"`. `-dry-run` prints the URLs and hashes.
 
 | File | Needed for | Source |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The [source list](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/b
 | `vkBasalt-AC1ModernGraphics-x86_64.zip` | Vulkan | Release 1.0.0, based on [Redemp/vkBasalt d5c38ed](https://github.com/Redemp/vkBasalt/tree/d5c38ed1fc26ef1e9600aca77858ab9305750bf0) |
 | `AC1RTX-AC1ModernGraphics-x86.zip` | RTX | Release 1.2.0, [AC1RTX fork bb92484](https://github.com/sephirothteo/Assassin-s-creed1_RTX/tree/bb924848fd46e1c1caab0a0940b3439114e3ac2d) and [MinHook](https://github.com/TsudaKageyu/minhook/tree/c3fcafdc10146beb5919319d0683e44e3c30d537) |
 
-The v1.2.0 installers fetch the updated RTX plugin from [release 1.2.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.2.0). AltairFix and vkBasalt still come from [release 1.0.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0). Their hashes have not changed. The manual ZIP and `-profile shader` use no downloads. Install [ReShade](https://reshade.me/) separately for those. The [RTX runtime](RTX.md) is acquired separately. For any profile, keep the license notices with the components if redistributing them.
+The v1.3.0 installers include the AC1Daylight grade and fetch the unchanged RTX plugin from [release 1.2.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.2.0). AltairFix and vkBasalt still come from [release 1.0.0](https://github.com/sephirothteo/AC1-Modern-Graphics-Overhaul/releases/tag/v1.0.0). Their hashes have not changed. The manual ZIP and `-profile shader` use no downloads. Install [ReShade](https://reshade.me/) separately for those. The [RTX runtime](RTX.md) is acquired separately. For any profile, keep the license notices with the components if redistributing them.
 
 ## Building the project on Linux
 

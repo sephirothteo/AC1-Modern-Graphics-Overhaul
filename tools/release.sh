@@ -21,7 +21,7 @@ for platform in windows-amd64 windows-386 windows-arm64 linux-amd64 linux-arm64 
     GOOS=$os GOARCH=$cpu go build -p "${JOBS:-2}" -trimpath -buildvcs=false -ldflags="-s -w" -o "$work/$exe" .
     extra=()
     if [[ $os == linux && $cpu == amd64 ]]; then extra+=(tools/rtx-affinity.py=tools/rtx-affinity.py); fi
-    python3 tools/pack.py "$out/AC1-Modern-Graphics-Overhaul-1.2.0-$platform.zip" \
+    python3 tools/pack.py "$out/AC1-Modern-Graphics-Overhaul-1.3.0-$platform.zip" \
         "$exe=$work/$exe" LICENSE=LICENSE README.md=README.md \
         docs/ES.md=docs/ES.md docs/Manual.txt=docs/Manual.txt docs/RTX.md=docs/RTX.md \
         docs/Components.md=docs/Components.md tools/index-textures.py=tools/index-textures.py "${extra[@]}"

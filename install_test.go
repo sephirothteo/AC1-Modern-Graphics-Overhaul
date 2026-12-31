@@ -228,9 +228,39 @@ func TestProfiles(t *testing.T) {
 			if seen[launchFile] != (platform == "linux" && profile != "shader") {
 				t.Fatal("launcher", platform, profile)
 			}
+			if seen["rtx-remix/colorgrade/AC1Daylight.conf"] != (profile == "rtx") {
+				t.Fatal("unexpected color grade for profile", profile)
+			}
 			if seen["d3d9.dll"] != (profile == "reshade") || seen["scripts/AC1RTX.asi"] != (profile == "rtx") {
 				t.Fatal("profile conflict")
 			}
+		}
+	}
+}
+
+func TestRTXGrade(t *testing.T) {
+	for _, platform := range []string{"windows", "linux"} {
+		files, err := profileFiles("rtx", platform, "fixture")
+		check(t, err)
+		config := map[string]string{}
+		for _, file := range files {
+			if file.source == nil {
+				config[file.name] = string(file.data)
+			}
+		}
+		preset := ""
+		for _, line := range strings.Split(config["rtx.conf"], "\n") {
+			key, value, ok := strings.Cut(line, "=")
+			if ok && strings.TrimSpace(key) == "rtx.tonemap.gradePreset" {
+				if preset != "" {
+					t.Fatal("duplicate grade selection")
+				}
+				preset = strings.TrimSpace(value)
+			}
+		}
+		grade := config["rtx-remix/colorgrade/"+preset+".conf"]
+		if preset == "" || !strings.Contains(grade, "grade.contrast") {
+			t.Fatal("missing RTX color grade for", platform)
 		}
 	}
 }
